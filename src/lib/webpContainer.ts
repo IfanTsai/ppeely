@@ -11,6 +11,21 @@ export interface WebpInfo {
   minFrameMs: number;
 }
 
+// One frame of an animation, ready to be put into a container.
+export interface AnimationFrame {
+  // Position on the canvas; must be even.
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  // In whole milliseconds.
+  duration: number;
+  // Whether to draw on top of the previous frame; otherwise the frame replaces the canvas content in its rectangle.
+  blend: boolean;
+  // The frame's serialized image chunks, see frameImageData.
+  data: Uint8Array;
+}
+
 interface Chunk {
   type: string;
   payload: Uint8Array;
@@ -59,7 +74,7 @@ export function wrapStaticAsAnimation(bytes: Uint8Array): Uint8Array {
     throw new Error('image is already animated');
   }
 
-  const frameData = chunks.filter((chunk) => chunk.type === 'ALPH' || chunk.type === 'VP8 ' || chunk.type === 'VP8L');
+  const frameData = imageChunks(chunks);
   if (frameData.length === 0) {
     throw new Error('WebP image has no bitstream');
   }
@@ -74,13 +89,7 @@ export function wrapStaticAsAnimation(bytes: Uint8Array): Uint8Array {
   // ANIM: 4 bytes of background color (all 0, transparent) plus 2 bytes of loop count (0 means loop forever).
   const animation = new Uint8Array(6);
 
-  const frameHeader = new Uint8Array(16);
-  writeUint24(frameHeader, 6, width - 1);
-  writeUint24(frameHeader, 9, height - 1);
-  writeUint24(frameHeader, 12, WRAPPED_FRAME_MS);
-  frameHeader[15] = ANMF_FLAG_NO_BLEND;
-
-  const frame = concat([frameHeader, ...frameData.map(serializeChunk)]);
+  const frame = concat([frameHeader({ x: 0, y: 0, width, height, duration: WRAPPED_FRAME_MS, blend: false }), ...frameData.map(serializeChunk)]);
 
   return serializeFile([
     { type: 'VP8X', payload: header },
@@ -107,6 +116,49 @@ export function unwrapFirstFrame(bytes: Uint8Array): Uint8Array {
   writeUint24(header, 7, height - 1);
 
   return serializeFile([{ type: 'VP8X', payload: header }, ...frameData]);
+}
+
+// Extracts the image chunks of a static WebP for use in an animation frame. With `alphaSource`, the transparency is taken from that image instead.
+export function frameImageData(image: Uint8Array, alphaSource?: Uint8Array): Uint8Array {
+  const chunks = imageChunks(parseChunks(image));
+  if (!alphaSource) {
+    return concat(chunks.map(serializeChunk));
+  }
+
+  const alpha = parseChunks(alphaSource).filter((chunk) => chunk.type === 'ALPH');
+
+  return concat([...alpha, ...chunks.filter((chunk) => chunk.type !== 'ALPH')].map(serializeChunk));
+}
+
+// Puts encoded frames into an animated WebP that loops forever on a transparent background.
+export function assembleAnimation(width: number, height: number, frames: AnimationFrame[]): Uint8Array {
+  const header = new Uint8Array(10);
+  header[0] = VP8X_FLAG_ANIMATION | VP8X_FLAG_ALPHA;
+  writeUint24(header, 4, width - 1);
+  writeUint24(header, 7, height - 1);
+
+  return serializeFile([
+    { type: 'VP8X', payload: header },
+    // 4 bytes of background color (transparent) plus 2 bytes of loop count (0 means loop forever).
+    { type: 'ANIM', payload: new Uint8Array(6) },
+    ...frames.map((frame) => ({ type: 'ANMF', payload: concat([frameHeader(frame), frame.data]) })),
+  ]);
+}
+
+function frameHeader(frame: Omit<AnimationFrame, 'data'>): Uint8Array {
+  const header = new Uint8Array(16);
+  writeUint24(header, 0, frame.x / 2);
+  writeUint24(header, 3, frame.y / 2);
+  writeUint24(header, 6, frame.width - 1);
+  writeUint24(header, 9, frame.height - 1);
+  writeUint24(header, 12, frame.duration);
+  header[15] = frame.blend ? 0 : ANMF_FLAG_NO_BLEND;
+
+  return header;
+}
+
+function imageChunks(chunks: Chunk[]): Chunk[] {
+  return chunks.filter((chunk) => chunk.type === 'ALPH' || chunk.type === 'VP8 ' || chunk.type === 'VP8L');
 }
 
 function parseChunks(bytes: Uint8Array): Chunk[] {

@@ -15,18 +15,15 @@ export const STATIC_STICKER_MAX_BYTES = 100 * 1024;
 // WhatsApp's size limit for animated stickers: 500 KB.
 export const ANIMATED_STICKER_MAX_BYTES = 500 * 1024;
 
-// Stop raising the quality of an animated sticker once its size reaches 90% of the limit: one more step would likely exceed the limit for little gain.
-export const ANIMATED_STICKER_GOOD_ENOUGH_RATIO = 0.9;
-
 // WhatsApp's size limit for the tray icon: 50 KB.
 export const TRAY_ICON_MAX_BYTES = 50 * 1024;
 
 // Duration limit for animated stickers, in seconds. WhatsApp's limit is 10 seconds; this leaves a 1-second margin.
 export const ANIMATED_STICKER_MAX_SECONDS = 9;
 
-// Frame count limit for animated stickers; the latter applies when the "Allow up to 100 frames" setting is on. More frames mean lower quality per frame at the same size.
-export const ANIMATED_STICKER_MAX_FRAMES = 60;
-export const ANIMATED_STICKER_MAX_FRAMES_EXTENDED = 100;
+// Roughly how many decoded pixels of an animation to hold in memory at 4 bytes each: 9 seconds at 30 fps for a square source, more frames
+// for sources that fill less of the sticker. WhatsApp itself doesn't limit the number of frames.
+export const ANIMATED_STICKER_MAX_PIXELS = 270 * STICKER_SIZE * STICKER_SIZE;
 
 // WhatsApp requires each frame of an animated sticker to be shown for at least 8 ms.
 export const ANIMATED_STICKER_MIN_FRAME_MS = 8;

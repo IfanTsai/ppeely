@@ -100,6 +100,7 @@ function inspectStickers() {
         let width = 0;
         let height = 0;
         let frames = 0;
+        let durationMs = 0;
         for (let offset = 12; offset + 8 <= bytes.length; ) {
           const type = String.fromCharCode(...bytes.subarray(offset, offset + 4));
           const size = bytes[offset + 4] | (bytes[offset + 5] << 8) | (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24);
@@ -108,16 +109,37 @@ function inspectStickers() {
             height = (bytes[offset + 15] | (bytes[offset + 16] << 8) | (bytes[offset + 17] << 16)) + 1;
           }
 
-          if (type === 'ANMF') frames++;
+          if (type === 'ANMF') {
+            frames++;
+            // The frame's duration is in bytes 12 to 14 of the chunk, which starts with an 8-byte header.
+            durationMs += bytes[offset + 20] | (bytes[offset + 21] << 8) | (bytes[offset + 22] << 16);
+          }
+
           offset += 8 + size + (size & 1);
         }
 
-        report.push({ pack: pack.name, webp: text.startsWith('RIFF') && text.endsWith('WEBP'), bytes: bytes.length, width, height, frames: Math.max(1, frames), animated: sticker.animated, wrapped: !!sticker.wrapped, emojis: sticker.emojis });
+        report.push({ pack: pack.name, webp: text.startsWith('RIFF') && text.endsWith('WEBP'), bytes: bytes.length, width, height, frames: Math.max(1, frames), durationMs, animated: sticker.animated, wrapped: !!sticker.wrapped, emojis: sticker.emojis });
       }
     }
 
     return { packs: index.packs.map((pack) => ({ name: pack.name, trayIcon: pack.trayIcon, stickers: pack.stickers.length, fillers: pack.fillers.length, animated: pack.animated })), stickers: report };
   });
+}
+
+// Returns the stickers of the animated pack. The UI updates before the index file, so wait until the index has `count` stickers.
+async function animatedStickers(count) {
+  for (let i = 0; i < 40; i++) {
+    const stickers = (await inspectStickers()).stickers.filter((sticker) => sticker.pack === `${engine.label} Anim`);
+    if (stickers.length === count) {
+      console.log(`      ${JSON.stringify(stickers.at(-1))}`);
+
+      return stickers;
+    }
+
+    await page.waitForTimeout(250);
+  }
+
+  throw new Error(`the index never had ${count} animated stickers`);
 }
 
 // Returns only once the element position has settled: the editor modal has an enter animation, and coordinates measured during it go stale.
@@ -365,13 +387,17 @@ await step('animated stickers from a GIF and an animated WebP stay within 500 KB
   await waitForStickers(1);
   await chooseSource('add-sticker', 'file', 'small-anim.webp');
   await waitForStickers(2);
-  const stickers = (await inspectStickers()).stickers.filter((sticker) => sticker.pack === `${engine.label} Anim`);
-  assert(stickers.length === 2 && stickers.every((sticker) => sticker.animated && sticker.frames > 1 && sticker.width === 512 && sticker.bytes <= 500 * 1024), `unexpected stickers ${JSON.stringify(stickers)}`);
+  const stickers = await animatedStickers(2);
+  assert(stickers.every((sticker) => sticker.animated && sticker.frames > 1 && sticker.width === 512 && sticker.bytes <= 500 * 1024), `unexpected stickers ${JSON.stringify(stickers)}`);
 });
 
 await step('animated sticker from an MP4 video', async () => {
   await chooseSource('add-sticker', 'file', 'clip.mp4');
   await waitForStickers(3);
+  const video = (await animatedStickers(3)).at(-1);
+  assert(video.bytes <= 500 * 1024 && Math.abs(video.durationMs - 2000) <= 50, `unexpected sticker ${JSON.stringify(video)}`);
+  // The source has 30 frames; the seeking fallback, at 12 per second, would give 24.
+  assert(video.frames > 24, `the video keeps its own frame rate (${video.frames} frames)`);
 });
 
 await step('mixed pack: delivery wraps the static sticker and generates the tray icon', async () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { clipToDuration, decimate, halve } from './frames';
+import { clipToDuration, planTimeline, roundDurations, thin, totalDuration } from './frames';
 
 const make = (count: number, duration: number) => Array.from({ length: count }, (_, image) => ({ image, duration }));
+const images = (frames: { image: number }[]) => frames.map((frame) => frame.image);
 
 describe('clipToDuration', () => {
   it('keeps frames that start before the limit and shortens the last one', () => {
@@ -15,25 +16,56 @@ describe('clipToDuration', () => {
   });
 });
 
-describe('decimate', () => {
-  it('keeps every frame when the count is within the limit', () => {
-    expect(decimate(make(60, 50), 60)).toHaveLength(60);
+describe('thin', () => {
+  it('keeps every step-th frame and preserves the total duration', () => {
+    const frames = thin(make(270, 33), 3);
+
+    expect(images(frames).slice(0, 3)).toEqual([0, 3, 6]);
+    expect(frames).toHaveLength(90);
+    expect(totalDuration(frames)).toBe(270 * 33);
   });
 
-  it('keeps every step-th frame and preserves the total duration', () => {
-    const frames = decimate(make(270, 33), 60);
+  it('spaces frames evenly in time when the source dropped some', () => {
+    // 30 fps with the third frame missing, so the second one stays twice as long.
+    const frames = [33, 67, 33, 33, 34, 33].map((duration, image) => ({ image, duration }));
 
-    expect(frames.map((frame) => frame.image).slice(0, 3)).toEqual([0, 5, 10]);
-    expect(frames).toHaveLength(54);
-    expect(frames.reduce((total, frame) => total + frame.duration, 0)).toBe(270 * 33);
+    expect(images(thin(frames, 2))).toEqual([0, 2, 4]);
+  });
+
+  it('keeps long pauses', () => {
+    const frames = [40, 40, 1000, 40, 40, 40].map((duration, image) => ({ image, duration }));
+
+    expect(thin(frames, 2).map((frame) => frame.duration)).toEqual([80, 1000, 80, 40]);
   });
 });
 
-describe('halve', () => {
-  it('drops every other frame', () => {
-    const frames = halve(make(5, 100));
+describe('planTimeline', () => {
+  const limits = { maxMs: 9000, maxFps: 60, maxFrames: 270 } as const;
 
-    expect(frames.map((frame) => frame.image)).toEqual([0, 2, 4]);
-    expect(frames.map((frame) => frame.duration)).toEqual([200, 200, 100]);
+  it('leaves a source within the limits alone', () => {
+    const frames = make(100, 40);
+
+    expect(planTimeline(frames, limits)).toEqual(frames);
+  });
+
+  it('cuts off what is too long', () => {
+    const planned = planTimeline(make(150, 100), limits);
+
+    expect(images(planned).at(-1)).toBe(89);
+    expect(totalDuration(planned)).toBeCloseTo(9000);
+  });
+
+  it('respects the frame rate and frame count limits', () => {
+    expect(planTimeline(make(100, 20), { ...limits, maxFps: 30 })).toHaveLength(50);
+    expect(planTimeline(make(450, 20), limits)).toHaveLength(225);
+  });
+});
+
+describe('roundDurations', () => {
+  it('does not accumulate rounding errors', () => {
+    const frames = roundDurations(make(270, 1000 / 30));
+
+    expect(frames.every((frame) => Number.isInteger(frame.duration))).toBe(true);
+    expect(totalDuration(frames)).toBe(9000);
   });
 });

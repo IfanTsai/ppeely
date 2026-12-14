@@ -1,14 +1,15 @@
 // User settings and editor preferences, stored in Capacitor Preferences (SharedPreferences on Android, UserDefaults on iOS).
 import { Preferences } from '@capacitor/preferences';
 import type { LanguagePreference } from '../i18n';
+import type { AnimationPriority } from './rateControl';
 
 export interface Settings {
   // UI language; follows the system by default. The Android sticker keyboard reads it too (AppLanguage.kt).
   language: LanguagePreference;
   // Prioritize quality for animated stickers; on by default.
   animationQuality: boolean;
-  // Allow animated stickers to exceed 60 frames; off by default.
-  animationFrameLimit: boolean;
+  // What to favor when an animation doesn't fit the size limit at its full frame rate and a good quality.
+  animationPriority: AnimationPriority;
   // Outline width, in pixels on the finished sticker: one value each for a regular cutout and select-all, remembering the user's last choice.
   // Select-all yields the whole rectangular image, so it has no outline by default.
   outlineWidth: number;
@@ -24,7 +25,7 @@ const KEY = 'settings';
 const defaults: Settings = {
   language: 'system',
   animationQuality: true,
-  animationFrameLimit: false,
+  animationPriority: 'balanced',
   outlineWidth: 6,
   outlineWidthSelectAll: 0,
   outlineColor: '#ffffff',

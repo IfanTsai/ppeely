@@ -10,6 +10,7 @@ import { blobToBytes } from '../lib/bytes';
 import { platform, StickerBridge, type KeyboardStatus } from '../lib/native';
 import { deleteAllPacks, getPacks } from '../lib/packs';
 import { pickFile } from '../lib/pickers';
+import type { AnimationPriority } from '../lib/rateControl';
 import { updateSettings } from '../lib/settings';
 import { alert, chooseFromSheet, confirm, toast, withBusy } from '../ui/overlays';
 
@@ -49,6 +50,27 @@ async function chooseLanguage(): Promise<void> {
   );
   if (language && language !== current) {
     await updateSettings({ language });
+  }
+}
+
+const animationPriorityLabels = computed<Record<AnimationPriority, string>>(() => ({
+  balanced: t.animationPriorityBalanced,
+  smooth: t.animationPrioritySmooth,
+  sharp: t.animationPrioritySharp,
+}));
+
+async function chooseAnimationPriority(): Promise<void> {
+  const current = settings.value.animationPriority;
+  const priority = await chooseFromSheet(
+    t.settingsAnimationPriority,
+    (Object.entries(animationPriorityLabels.value) as [AnimationPriority, string][]).map(([value, label]) => ({
+      value,
+      label,
+      icon: value === current ? checkmarkOutline : undefined,
+    })),
+  );
+  if (priority && priority !== current) {
+    await updateSettings({ animationPriority: priority });
   }
 }
 
@@ -132,12 +154,12 @@ async function deleteAll(): Promise<void> {
           </ion-label>
           <ion-toggle slot="end" class="display-only" :checked="settings.animationQuality" :aria-label="t.settingsAnimationQuality" />
         </ion-item>
-        <ion-item button :detail="false" role="switch" :aria-checked="settings.animationFrameLimit" data-testid="setting-frame-limit" @click="updateSettings({ animationFrameLimit: !settings.animationFrameLimit })">
+        <ion-item button :detail="false" data-testid="setting-animation-priority" @click="chooseAnimationPriority()">
           <ion-label class="ion-text-wrap">
-            {{ t.settingsFrameLimit }}
-            <p>{{ t.settingsFrameLimitHint }}</p>
+            {{ t.settingsAnimationPriority }}
+            <p>{{ t.settingsAnimationPriorityHint }}</p>
           </ion-label>
-          <ion-toggle slot="end" class="display-only" :checked="settings.animationFrameLimit" :aria-label="t.settingsFrameLimit" />
+          <ion-note slot="end" data-testid="setting-animation-priority-value">{{ animationPriorityLabels[settings.animationPriority] }}</ion-note>
         </ion-item>
       </ion-list>
 

@@ -217,9 +217,16 @@ await step('settings: toggles persist and the importer switch disables the file 
   await session.tap(testId('home-settings'));
   await session.waitForSelector(testId('settings-screen'));
   shot('13-settings');
-  await session.tap(testId('setting-frame-limit'));
-  await session.waitFor(`document.querySelector('${testId('setting-frame-limit')}').getAttribute('aria-checked') === 'true'`);
-  await session.tap(testId('setting-frame-limit'));
+  await session.tap(testId('setting-animation-quality'));
+  await session.waitFor(`document.querySelector('${testId('setting-animation-quality')}').getAttribute('aria-checked') === 'false'`);
+  await session.tap(testId('setting-animation-quality'));
+  for (const [value, label] of [['smooth', 'Smoother motion'], ['balanced', 'Balanced']]) {
+    await session.tap(testId('setting-animation-priority'));
+    await session.waitForSelector(testId(`sheet-item-${value}`));
+    await session.tap(testId(`sheet-item-${value}`));
+    await session.waitFor(`document.querySelector('${testId('setting-animation-priority-value')}').textContent === '${label}'`);
+    await session.waitFor(`!document.querySelector('${testId('sheet')}')`);
+  }
 
   const resolves = () => adb('shell', 'cmd', 'package', 'query-activities', '--brief', '-a', 'android.intent.action.VIEW', '-t', 'application/wastickers', '-d', 'content://example/pack.wastickers').includes(APP_ID);
   assert(resolves(), 'file association is active by default');

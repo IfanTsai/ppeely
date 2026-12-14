@@ -25,15 +25,14 @@ export type SlotTarget = 'tray' | 'sticker';
 type Source = 'camera' | 'gallery' | 'file' | 'library' | 'text';
 
 // Built on each call so the messages follow the current UI language.
-function stageMessage(stage: AnimatedStage): string {
+function stageMessage(stage: AnimatedStage, percent: number | null): string {
   const messages: Record<AnimatedStage, string> = {
     decoding: t.creatingAnimated,
+    optimizing: t.optimizingAnimated,
     encoding: t.encodingAnimated,
-    optimizing: t.optimizingQuality,
-    'optimizing-more': t.optimizingQualityMore,
   };
 
-  return messages[stage];
+  return percent === null ? messages[stage] : `${messages[stage]} ${percent}%`;
 }
 
 export function openMaker(packId: string): void {
@@ -127,8 +126,8 @@ async function handlePickedFile(packId: string, target: SlotTarget, picked: Pick
       sticker = await withBusy(t.creatingAnimated, (update) =>
         createAnimatedSticker(picked.blob, picked.name, {
           preferQuality: settings.animationQuality,
-          extendedFrameLimit: settings.animationFrameLimit,
-          onProgress: (stage) => update(stageMessage(stage)),
+          priority: settings.animationPriority,
+          onProgress: (stage, percent) => update(stageMessage(stage, percent)),
         }),
       );
     } catch (error) {

@@ -66,7 +66,7 @@
 | 🖼️ | **Any source** | Camera, photo library, any file, the sticker library (your existing stickers and those sent and received in WhatsApp), or text only |
 | ✂️ | **Cut-out editor** | Freehand, rectangle, ellipse, polygon, select all, rotate, and smart select with an image segmentation model on the device |
 | 🖍️ | **Outline and text** | Outline color and width; text layers with fonts, colors and four styles that can be dragged, scaled and rotated |
-| 🎞️ | **Animated stickers** | From GIFs, videos or animated WebP, automatically kept under 500 KB |
+| 🎞️ | **Animated stickers** | From GIFs, videos or animated WebP at up to 60 fps, with the frame rate and quality chosen to make the most of the 500 KB limit |
 | 😀 | **Emoji tags** | Up to 3 per sticker, used by WhatsApp's sticker search |
 | 💬 | **Add to WhatsApp** | Through a ContentProvider on Android and the pasteboard protocol on iOS |
 | 📦 | **Pack files** | Export and import `.wastickers`, including opening them from other apps |
@@ -106,7 +106,7 @@ The web layer writes its data to the app-private directory: `packs/index.json` h
 
 Image encoding and model inference use WebAssembly, so they behave the same in both platforms' WebViews:
 
-- WebP (static and animated): a WASM build of libwebp 1.3.2 (`wasm-webp`). The iOS WebView cannot export WebP from a canvas, and neither platform has a browser API for animated WebP.
+- WebP (static and animated): a WASM build of libwebp 1.3.2 (`wasm-webp`). The iOS WebView cannot export WebP from a canvas, and neither platform has a browser API for animated WebP. Animations are compressed by the app's own encoder on top of it (`src/lib/deltaEncoder.ts`): each frame only stores the 16×16 blocks that visibly changed, and `src/lib/rateControl.ts` picks the frame rate and quality from size estimates.
 - Smart select: MediaPipe Tasks Vision with the DeepLab v3 model (`public/models/deeplab_v3.tflite`).
 
 ## 🚀 Building
@@ -141,7 +141,7 @@ There are three levels of tests, from quickest to most complete:
 
 | Command | Covers | Needs | Takes |
 | --- | --- | --- | --- |
-| `npm test` | Unit tests of the core library (WebP container, frame timing, sticker pack files) | Node.js | seconds |
+| `npm test` | Unit tests of the core library (WebP container, animation encoding, frame timing, sticker pack files) | Node.js | seconds |
 | `./scripts/browser-test.sh` | The web layer end to end (editor, encoding, storage, import and export) on Chromium, the engine of Android's WebView, and on WebKit, the engine of iOS's WKWebView | Docker | about 1 minute and 1.3 GB of memory per engine |
 | `./scripts/android-test.sh` | Everything on an Android emulator: the WebView, the native code, WhatsApp delivery, the sticker keyboard, the system pickers and camera | Android SDK, JDK 21 | about 5 minutes and 4.6 GB of memory at peak |
 

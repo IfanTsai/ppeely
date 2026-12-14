@@ -66,7 +66,7 @@
 | 🖼️ | **多种来源** | 相机、相册、任意文件、贴图库（已有贴图与 WhatsApp 收发的贴图）、纯文字 |
 | ✂️ | **抠图编辑器** | 手绘、矩形、椭圆、多边形、全选、旋转，以及在设备上运行图像分割模型的智能选择 |
 | 🖍️ | **描边与文字** | 描边的颜色与宽度；文字图层的字体、配色和四种样式，支持拖动、缩放、旋转 |
-| 🎞️ | **动态贴图** | 由 GIF、视频或动画 WebP 生成，自动控制在 500 KB 以内 |
+| 🎞️ | **动态贴图** | 由 GIF、视频或动画 WebP 生成，最高 60 fps，自动选择帧率和质量以充分利用 500 KB 上限 |
 | 😀 | **表情符号标注** | 每张贴图最多 3 个，供 WhatsApp 的贴图搜索使用 |
 | 💬 | **添加到 WhatsApp** | Android 通过 ContentProvider，iOS 通过剪贴板协议 |
 | 📦 | **贴图包文件** | 导出与导入 `.wastickers`，可以从其他应用直接打开 |
@@ -106,7 +106,7 @@ Web 层把数据写在应用私有目录：`packs/index.json` 保存全部贴图
 
 图像编码与模型推理使用 WebAssembly，在两个平台的 WebView 里行为一致：
 
-- WebP（静态与动画）：libwebp 1.3.2 的 WASM 构建（`wasm-webp`）。iOS 的 WebView 不能用画布导出 WebP，两个平台也都没有动画 WebP 的浏览器接口。
+- WebP（静态与动画）：libwebp 1.3.2 的 WASM 构建（`wasm-webp`）。iOS 的 WebView 不能用画布导出 WebP，两个平台也都没有动画 WebP 的浏览器接口。动画由本应用在它之上的编码器压缩（`src/lib/deltaEncoder.ts`）：每帧只保存画面有明显变化的 16×16 像素块；`src/lib/rateControl.ts` 先估算体积，再选择帧率和质量。
 - 智能选择：MediaPipe Tasks Vision 加 DeepLab v3 模型（`public/models/deeplab_v3.tflite`）。
 
 ## 🚀 构建
@@ -141,7 +141,7 @@ npm run build && npx cap sync ios
 
 | 命令 | 覆盖范围 | 需要 | 耗时 |
 | --- | --- | --- | --- |
-| `npm test` | 核心库的单元测试（WebP 容器、帧时长、贴图包文件） | Node.js | 几秒 |
+| `npm test` | 核心库的单元测试（WebP 容器、动画编码、帧时长、贴图包文件） | Node.js | 几秒 |
 | `./scripts/browser-test.sh` | Web 层的端到端流程（编辑器、编码、存储、导入导出），分别在 Chromium（Android WebView 的引擎）和 WebKit（iOS WKWebView 的引擎）上运行 | Docker | 每个引擎约 1 分钟、1.3 GB 内存 |
 | `./scripts/android-test.sh` | 在 Android 模拟器上测试全部内容：WebView、原生代码、WhatsApp 投递、贴图键盘、系统选择器和相机 | Android SDK、JDK 21 | 约 5 分钟、内存峰值 4.6 GB |
 
