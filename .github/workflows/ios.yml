@@ -4,6 +4,8 @@ name: iOS build
 
 on:
   push:
+    # Branches only: a release pushes main and the version tag at the same commit, which would build it twice.
+    branches: ['**']
     paths:
       - 'native/ios/**'
       - 'package.json'
