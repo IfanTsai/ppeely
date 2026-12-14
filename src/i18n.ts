@@ -53,6 +53,9 @@ const en = {
   creatingAnimated: 'Creating animated sticker…',
   encodingAnimated: 'Encoding animation…',
   optimizingAnimated: 'Finding the best quality…',
+  longAnimationTitle: (seconds: string) => `This animation is ${seconds} seconds long`,
+  longAnimationSpeedUp: (speed: string) => `Speed up ${speed}× to fit all of it`,
+  longAnimationTrim: (seconds: number) => `Keep the first ${seconds} seconds`,
   animatedFailed: 'This file could not be turned into a sticker. Try another video or GIF.',
   savingSticker: 'Saving sticker…',
 
@@ -209,6 +212,9 @@ const zh: Dictionary = {
   creatingAnimated: '正在生成动态贴图…',
   encodingAnimated: '正在编码动画…',
   optimizingAnimated: '正在寻找最佳质量…',
+  longAnimationTitle: (seconds: string) => `这段动画长 ${seconds} 秒`,
+  longAnimationSpeedUp: (speed: string) => `加速到 ${speed} 倍，保留全部内容`,
+  longAnimationTrim: (seconds: number) => `只保留前 ${seconds} 秒`,
   animatedFailed: '无法用这个文件生成贴图，请换一个视频或 GIF。',
   savingSticker: '正在保存贴图…',
 

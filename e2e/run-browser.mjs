@@ -400,6 +400,32 @@ await step('animated sticker from an MP4 video', async () => {
   assert(video.frames > 24, `the video keeps its own frame rate (${video.frames} frames)`);
 });
 
+await step('a video that is too long can be sped up, trimmed or cancelled', async () => {
+  const stickers = {};
+  for (const [index, choice] of ['speed-up', 'trim'].entries()) {
+    await chooseSource('add-sticker', 'file', 'long.mp4');
+    await page.waitForSelector(id(`sheet-item-${choice}`), { timeout: 60000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUTPUT}/${prefix}-06-long-video.png` });
+    await tap(`sheet-item-${choice}`);
+    await waitForStickers(4 + index);
+    stickers[choice] = (await animatedStickers(4 + index)).at(-1);
+  }
+
+  for (const sticker of Object.values(stickers)) {
+    assert(sticker.bytes <= 500 * 1024 && sticker.durationMs > 8900 && sticker.durationMs <= 9000, `unexpected sticker ${JSON.stringify(sticker)}`);
+    assert(sticker.frames > 9 * 20, `a simple animation keeps a high frame rate (${sticker.frames} frames)`);
+  }
+
+  await chooseSource('add-sticker', 'file', 'long.mp4');
+  await page.waitForSelector(id('sheet-item-trim'), { timeout: 60000 });
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector(id('sheet'), { state: 'detached' });
+  await idle();
+  assert((await stickerCount()) === 5, 'cancelling adds nothing');
+});
+
 await step('mixed pack: delivery wraps the static sticker and generates the tray icon', async () => {
   const before = await stickerCount();
   await chooseSource('add-sticker', 'text');

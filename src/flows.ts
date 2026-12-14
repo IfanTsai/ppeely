@@ -1,14 +1,15 @@
 // Flows that span several pages: pick an image source → edit → save as a sticker or tray icon; plus importing sticker pack files.
 import { Directory } from '@capacitor/filesystem';
 import { modalController, type ModalOptions } from '@ionic/vue';
-import { cameraOutline, folderOutline, gridOutline, imageOutline, textOutline } from 'ionicons/icons';
+import { cameraOutline, cutOutline, folderOutline, gridOutline, imageOutline, playForwardOutline, textOutline } from 'ionicons/icons';
 import EditorModal from './components/EditorModal.vue';
 import LibraryModal from './components/LibraryModal.vue';
 import { t } from './i18n';
-import { createAnimatedSticker, extractFirstFrame, isAnimatedSource, isAnimatedWebp, type AnimatedStage } from './lib/animated';
+import { createAnimatedSticker, extractFirstFrame, isAnimatedSource, isAnimatedWebp, readDuration, type AnimatedStage } from './lib/animated';
 import { blobToBytes } from './lib/bytes';
-import { PACK_FILE_EXTENSION, PACK_MAX_STICKERS } from './lib/constants';
+import { ANIMATED_STICKER_MAX_SECONDS, PACK_FILE_EXTENSION, PACK_MAX_STICKERS } from './lib/constants';
 import { importPackFile } from './lib/delivery';
+import type { DurationFit } from './lib/frames';
 import { readBytes, removeFile } from './lib/fs';
 import { decodeImage } from './lib/image';
 import { StickerBridge } from './lib/native';
@@ -123,10 +124,17 @@ async function handlePickedFile(packId: string, target: SlotTarget, picked: Pick
     let sticker: Uint8Array;
 
     try {
+      const duration = await withBusy(t.creatingAnimated, () => readDuration(picked.blob, picked.name));
+      const fit = await chooseDurationFit(duration);
+      if (!fit) {
+        return;
+      }
+
       sticker = await withBusy(t.creatingAnimated, (update) =>
         createAnimatedSticker(picked.blob, picked.name, {
           preferQuality: settings.animationQuality,
           priority: settings.animationPriority,
+          fit,
           onProgress: (stage, percent) => update(stageMessage(stage, percent)),
         }),
       );
@@ -153,6 +161,25 @@ async function handlePickedFile(packId: string, target: SlotTarget, picked: Pick
   }
 
   await editAndSave(packId, target, image);
+}
+
+// Asks what to do with an animation that is longer than a sticker may be; returns null when the user cancels.
+async function chooseDurationFit(durationMs: number): Promise<DurationFit | null> {
+  const seconds = durationMs / 1000;
+  if (seconds <= ANIMATED_STICKER_MAX_SECONDS) {
+    return 'trim';
+  }
+
+  // Rounded up, so the label never claims a speed at which the animation wouldn't fit.
+  const speed = (Math.ceil((seconds / ANIMATED_STICKER_MAX_SECONDS) * 10) / 10).toFixed(1);
+
+  // One decimal, rounded up: "9 seconds long" next to "keep the first 9 seconds" would make no sense.
+  const length = seconds < 10 ? (Math.ceil(seconds * 10) / 10).toFixed(1) : String(Math.round(seconds));
+
+  return chooseFromSheet<DurationFit>(t.longAnimationTitle(length), [
+    { value: 'speed-up', label: t.longAnimationSpeedUp(speed), icon: playForwardOutline },
+    { value: 'trim', label: t.longAnimationTrim(ANIMATED_STICKER_MAX_SECONDS), icon: cutOutline },
+  ]);
 }
 
 async function editAndSave(packId: string, target: SlotTarget, image: HTMLCanvasElement | null): Promise<void> {

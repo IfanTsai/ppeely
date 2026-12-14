@@ -1,4 +1,4 @@
-// Frame sequence processing for animated stickers: truncating and lowering the frame rate. Pure computation, no browser APIs.
+// Frame sequence processing for animated stickers: speeding up, truncating, and lowering the frame rate. Pure computation, no browser APIs.
 
 // Frames may follow each other this much sooner than a frame rate limit says. Real intervals vary: 60 fps can mean 16 ms, and cameras jitter.
 export const FRAME_RATE_TOLERANCE = 0.9;
@@ -9,14 +9,23 @@ export interface TimedFrame<T> {
   duration: number;
 }
 
+// What to do with a source that is longer than a sticker may be: keep its beginning, or play all of it faster.
+export type DurationFit = 'trim' | 'speed-up';
+
 export interface TimelineLimits {
   maxMs: number;
+  fit: DurationFit;
   maxFps: number;
   maxFrames: number;
 }
 
 export function totalDuration(frames: TimedFrame<unknown>[]): number {
   return frames.reduce((total, frame) => total + frame.duration, 0);
+}
+
+// How many times faster the source has to play to fit; 1 when nothing needs to change.
+export function speedFor(durationMs: number, maxMs: number, fit: DurationFit): number {
+  return fit === 'speed-up' ? Math.max(1, durationMs / maxMs) : 1;
 }
 
 // Keeps only frames that start within the first maxMs milliseconds; the last frame is shortened to end exactly at the limit.
@@ -71,7 +80,12 @@ export function thin<T>(frames: TimedFrame<T>[], step: number): TimedFrame<T>[] 
 
 // Fits a source's timeline into the limits for a sticker: duration first, then frame rate and frame count.
 export function planTimeline<T>(frames: TimedFrame<T>[], limits: TimelineLimits): TimedFrame<T>[] {
-  const fitted = clipToDuration(frames, limits.maxMs);
+  const speed = speedFor(totalDuration(frames), limits.maxMs, limits.fit);
+  const fitted = clipToDuration(
+    frames.map((frame) => ({ image: frame.image, duration: frame.duration / speed })),
+    limits.maxMs,
+  );
+
   const minInterval = (1000 / limits.maxFps) * FRAME_RATE_TOLERANCE;
   let step = Math.max(1, Math.ceil(minInterval / Math.max(1e-3, frameInterval(fitted))));
   let planned = thin(fitted, step);

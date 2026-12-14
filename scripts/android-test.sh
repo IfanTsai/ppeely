@@ -33,7 +33,7 @@ export ADB="$adb" FIXTURES="$fixtures"
 mkdir -p e2e/output
 
 # 1. Build what is needed.
-[[ -f "$fixtures/cat.jpg" ]] || ./scripts/make-fixtures.sh "$fixtures"
+[[ -f "$fixtures/cat.jpg" && -f "$fixtures/long.mp4" ]] || ./scripts/make-fixtures.sh "$fixtures"
 
 if [[ -z "${APK:-}" && -z "${SKIP_BUILD:-}" ]]; then
   npm run build

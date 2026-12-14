@@ -66,7 +66,7 @@
 | 🖼️ | **Any source** | Camera, photo library, any file, the sticker library (your existing stickers and those sent and received in WhatsApp), or text only |
 | ✂️ | **Cut-out editor** | Freehand, rectangle, ellipse, polygon, select all, rotate, and smart select with an image segmentation model on the device |
 | 🖍️ | **Outline and text** | Outline color and width; text layers with fonts, colors and four styles that can be dragged, scaled and rotated |
-| 🎞️ | **Animated stickers** | From GIFs, videos or animated WebP at up to 60 fps, with the frame rate and quality chosen to make the most of the 500 KB limit |
+| 🎞️ | **Animated stickers** | From GIFs, videos or animated WebP at up to 60 fps, with the frame rate and quality chosen to make the most of the 500 KB limit; longer clips can be sped up or trimmed |
 | 😀 | **Emoji tags** | Up to 3 per sticker, used by WhatsApp's sticker search |
 | 💬 | **Add to WhatsApp** | Through a ContentProvider on Android and the pasteboard protocol on iOS |
 | 📦 | **Pack files** | Export and import `.wastickers`, including opening them from other apps |
@@ -147,7 +147,7 @@ There are three levels of tests, from quickest to most complete:
 
 Run the browser suite after changing the web layer, and the Android suite after changing native code or before a release.
 
-The end-to-end tests read their media from `e2e/fixtures/`. Both scripts create it on first use with `./scripts/make-fixtures.sh`, which downloads a CC0 cat photo (smart select needs a clear subject) and an OFL font from pinned URLs, verifies their checksums, and generates the GIF, video and animated WebP with ffmpeg. `E2E_ONLY=<pattern>` runs only the steps whose name matches, which is quicker when working on one feature; later steps may rely on data that earlier steps leave behind, so run everything before committing.
+The end-to-end tests read their media from `e2e/fixtures/`. Both scripts create it on first use with `./scripts/make-fixtures.sh`, which downloads a CC0 cat photo (smart select needs a clear subject) and an OFL font from pinned URLs, verifies their checksums, and generates the GIF, videos and animated WebP with ffmpeg. `E2E_ONLY=<pattern>` runs only the steps whose name matches, which is quicker when working on one feature; later steps may rely on data that earlier steps leave behind, so run everything before committing.
 
 ### Android
 

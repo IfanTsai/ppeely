@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipToDuration, planTimeline, roundDurations, thin, totalDuration } from './frames';
+import { clipToDuration, planTimeline, roundDurations, speedFor, thin, totalDuration } from './frames';
 
 const make = (count: number, duration: number) => Array.from({ length: count }, (_, image) => ({ image, duration }));
 const images = (frames: { image: number }[]) => frames.map((frame) => frame.image);
@@ -40,7 +40,7 @@ describe('thin', () => {
 });
 
 describe('planTimeline', () => {
-  const limits = { maxMs: 9000, maxFps: 60, maxFrames: 270 } as const;
+  const limits = { maxMs: 9000, fit: 'trim', maxFps: 60, maxFrames: 270 } as const;
 
   it('leaves a source within the limits alone', () => {
     const frames = make(100, 40);
@@ -53,6 +53,17 @@ describe('planTimeline', () => {
 
     expect(images(planned).at(-1)).toBe(89);
     expect(totalDuration(planned)).toBeCloseTo(9000);
+  });
+
+  it('plays the whole source faster when asked to', () => {
+    const planned = planTimeline(make(150, 100), { ...limits, fit: 'speed-up' });
+
+    expect(planned).toHaveLength(150);
+    expect(totalDuration(planned)).toBeCloseTo(9000);
+  });
+
+  it('does not slow a short source down', () => {
+    expect(speedFor(2000, 9000, 'speed-up')).toBe(1);
   });
 
   it('respects the frame rate and frame count limits', () => {

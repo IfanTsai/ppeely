@@ -316,9 +316,27 @@ await step('animated sticker from a GIF', async () => {
   await steps.waitForStickerCount(session, 1, 300000);
 });
 
-await step('animated sticker from an MP4 video', async () => {
-  await steps.chooseSource(session, 'add-sticker', 'file', { path: `${FIXTURES}/clip.mp4`, name: 'clip.mp4', type: 'video/mp4' });
+await step('animated sticker from an MP4 video that is too long and gets sped up', async () => {
+  await steps.chooseSource(session, 'add-sticker', 'file', { path: `${FIXTURES}/long.mp4`, name: 'long.mp4', type: 'video/mp4' });
+  await session.waitForSelector(testId('sheet-item-speed-up'), { timeoutMs: 60000 });
+  await session.tap(testId('sheet-item-speed-up'));
   await steps.waitForStickerCount(session, 2, 300000);
+
+  const pack = currentPack();
+  const webp = readAppFile(`packs/${pack.id}/${pack.stickers[1].file}`);
+  const durations = [];
+  for (let offset = 12; offset + 8 <= webp.length; ) {
+    const size = webp.readUInt32LE(offset + 4);
+    if (webp.toString('latin1', offset, offset + 4) === 'ANMF') {
+      durations.push(webp.readUIntLE(offset + 20, 3));
+    }
+
+    offset += 8 + size + (size & 1);
+  }
+
+  const total = durations.reduce((sum, duration) => sum + duration, 0);
+  console.log(`      ${webp.length} bytes, ${durations.length} frames, ${total} ms`);
+  assert(total > 8900 && total <= 9000, `the whole video fits into 9 seconds (${total} ms)`);
 });
 
 await step('animated WebP: 512x512 input is kept as is, other sizes are re-encoded', async () => {

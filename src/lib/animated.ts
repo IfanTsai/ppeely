@@ -11,7 +11,7 @@ import {
   STICKER_SIZE,
 } from './constants';
 import type { Clip } from './deltaEncoder';
-import { FRAME_RATE_TOLERANCE, planTimeline, roundDurations, type TimedFrame, type TimelineLimits } from './frames';
+import { FRAME_RATE_TOLERANCE, planTimeline, roundDurations, speedFor, type DurationFit, type TimedFrame, type TimelineLimits } from './frames';
 import { canvasToRgba, containRect, context2d, createCanvas, fitToSquare, rgbaToCanvas, type Rect } from './image';
 import { encodeWithinLimit, type AnimationPriority } from './rateControl';
 import { decodeAnimatedWebp, encodeWebp } from './webp';
@@ -22,6 +22,8 @@ export interface AnimatedOptions {
   preferQuality: boolean;
   // Corresponds to the "when space is tight" setting.
   priority: AnimationPriority;
+  // How to handle sources longer than ANIMATED_STICKER_MAX_SECONDS.
+  fit: DurationFit;
   // `percent` is null while the remaining work is unknown.
   onProgress?: (stage: AnimatedStage, percent: number | null) => void;
 }
@@ -47,7 +49,8 @@ const SEEK_FPS = 12;
 // A video that delivers no new frame for this long while playing is considered stuck.
 const PLAYBACK_STALL_MS = 3000;
 
-// The lowest playback rate worth slowing down to when frames are missed.
+// The highest playback rate browsers support, and the lowest worth slowing down to when frames are missed.
+const MAX_PLAYBACK_RATE = 16;
 const MIN_PLAYBACK_RATE = 0.25;
 const SLOWDOWN = 0.8;
 
@@ -67,6 +70,19 @@ export function isAnimatedSource(name: string, mime: string): boolean {
 // Multi-frame WebP is also treated as an animated source; single-frame WebP is a static image.
 export function isAnimatedWebp(bytes: Uint8Array): boolean {
   return isWebp(bytes) && readWebpInfo(bytes).animated;
+}
+
+// Returns the playing time of an animated source in milliseconds.
+export async function readDuration(file: Blob, name: string): Promise<number> {
+  // The first bytes tell the formats apart; a video is not read into memory for this.
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!isWebp(header) && !isGif(header)) {
+    return withVideo(file, name, async (video) => video.duration * 1000);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+
+  return isWebp(bytes) ? readWebpInfo(bytes).durationMs : gifDelays(parseGif(bytes)).reduce((total, delay) => total + delay, 0);
 }
 
 export async function createAnimatedSticker(file: Blob, name: string, options: AnimatedOptions): Promise<Uint8Array> {
@@ -136,6 +152,7 @@ export async function extractFirstFrame(file: Blob, name: string): Promise<HTMLC
 async function decodeClip(bytes: Uint8Array, file: Blob, name: string, options: AnimatedOptions): Promise<Clip> {
   const limits: SourceLimits = {
     maxMs: MAX_MS,
+    fit: options.fit,
     maxFps: options.preferQuality ? FULL_FPS : FAST_FPS,
   };
 
@@ -186,10 +203,11 @@ function decodeGif(bytes: Uint8Array, limits: SourceLimits): Clip {
 function decodeVideo(file: Blob, name: string, limits: SourceLimits, options: AnimatedOptions): Promise<Clip> {
   return withVideo(file, name, async (video) => {
     const sourceMs = video.duration * 1000;
-    const outputMs = Math.min(sourceMs, limits.maxMs);
+    const speed = speedFor(sourceMs, limits.maxMs, limits.fit);
+    const outputMs = Math.min(sourceMs / speed, limits.maxMs);
     const grabber = new FrameGrabber(video.videoWidth, video.videoHeight);
     const maxFps = Math.min(limits.maxFps, grabber.maxFrames / (outputMs / 1000));
-    const plan = { outputMs, maxFps, onProgress: (fraction: number) => options.onProgress?.('decoding', percentage(fraction, 1)) };
+    const plan = { speed, outputMs, maxFps, onProgress: (fraction: number) => options.onProgress?.('decoding', percentage(fraction, 1)) };
 
     const played = await grabByPlaying(video, grabber, plan);
 
@@ -198,6 +216,7 @@ function decodeVideo(file: Blob, name: string, limits: SourceLimits, options: An
 }
 
 interface VideoPlan {
+  speed: number;
   outputMs: number;
   maxFps: number;
   onProgress: (fraction: number) => void;
@@ -244,7 +263,7 @@ async function grabByPlaying(video: HTMLVideoElement, grabber: FrameGrabber, pla
         return;
       }
 
-      const time = metadata.mediaTime * 1000;
+      const time = (metadata.mediaTime * 1000) / plan.speed;
       if (time >= plan.outputMs) {
         finish();
 
@@ -267,6 +286,7 @@ async function grabByPlaying(video: HTMLVideoElement, grabber: FrameGrabber, pla
     video.addEventListener('ended', finish, { once: true });
     video.addEventListener('error', finish, { once: true });
     video.requestVideoFrameCallback(onFrame);
+    video.playbackRate = Math.min(MAX_PLAYBACK_RATE, plan.speed);
     video.play().catch(finish);
   });
 
@@ -285,7 +305,7 @@ async function grabBySeeking(video: HTMLVideoElement, grabber: FrameGrabber, pla
   const frames: Frame[] = [];
 
   for (let index = 0; index < count; index++) {
-    await seek(video, (index * interval) / 1000);
+    await seek(video, (index * interval * plan.speed) / 1000);
     frames.push({ image: grabber.grab(video), duration: interval });
     plan.onProgress(index / count);
   }

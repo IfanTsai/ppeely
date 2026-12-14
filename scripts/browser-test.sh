@@ -14,7 +14,7 @@ browsers="${BROWSERS:-chromium webkit}"
 image="mcr.microsoft.com/playwright:v$(node -p "require('playwright-core/package.json').version")-noble"
 mkdir -p "$output"
 
-[[ -f "$fixtures/cat.jpg" ]] || ./scripts/make-fixtures.sh "$fixtures"
+[[ -f "$fixtures/cat.jpg" && -f "$fixtures/long.mp4" ]] || ./scripts/make-fixtures.sh "$fixtures"
 [[ -n "${SKIP_BUILD:-}" ]] || npm run build
 
 docker run --rm --ipc=host \
