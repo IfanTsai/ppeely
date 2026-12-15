@@ -43,7 +43,7 @@
     "@fontsource/sedgwick-ave-display": "^5.3.1",
     "@ionic/vue": "^9.1.0",
     "@ionic/vue-router": "^9.1.0",
-    "@mediapipe/tasks-vision": "^1.1.1",
+    "@mediapipe/tasks-vision": "^1.3.0",
     "fflate": "^0.8.3",
     "gifuct-js": "^2.1.2",
     "ionicons": "^8.1.0",
