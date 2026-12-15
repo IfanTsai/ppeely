@@ -7,15 +7,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # A new release waits a few days before a pull request is opened for it, so a broken or compromised release has
+    # usually been pulled by then. Security updates are not delayed.
+    cooldown:
+      default-days: 5
+      semver-major-days: 14
     groups:
+      # The Capacitor packages, the CLI included, must stay on the same version. A major version needs changes to the
+      # native projects, so it comes in its own pull request and does not hold up minor and patch updates.
       capacitor:
         patterns: ['@capacitor/*']
+        update-types: [minor, patch]
+      capacitor-major:
+        patterns: ['@capacitor/*']
+        update-types: [major]
       ionic:
         patterns: ['@ionic/*', 'ionicons']
       fonts:
         patterns: ['@fontsource/*']
+      # Major versions of development dependencies come one per pull request, so each can be checked on its own.
       dev-dependencies:
         dependency-type: development
+        exclude-patterns: ['@capacitor/*']
+        update-types: [minor, patch]
     ignore:
       # vue-tsc does not support TypeScript 7 yet.
       - dependency-name: typescript
