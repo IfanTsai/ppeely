@@ -21,13 +21,17 @@ updates:
       capacitor-major:
         patterns: ['@capacitor/*']
         update-types: [major]
-      ionic:
-        patterns: ['@ionic/*', 'ionicons']
-      fonts:
+      # Packages that release their major versions together.
+      ionic-major:
+        patterns: ['@ionic/*']
+        update-types: [major]
+      fonts-major:
         patterns: ['@fontsource/*']
-      # Major versions of development dependencies come one per pull request, so each can be checked on its own.
-      dev-dependencies:
-        dependency-type: development
+        update-types: [major]
+      # All other minor and patch updates, runtime and development, come in one pull request, so they don't conflict in
+      # package-lock.json. Other major versions come one per pull request, so each can be checked on its own.
+      npm-minor-patch:
+        patterns: ['*']
         exclude-patterns: ['@capacitor/*']
         update-types: [minor, patch]
     ignore:
