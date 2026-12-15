@@ -1,6 +1,6 @@
 // Foreground segmentation for "smart select". The model is DeepLab v3 published by MediaPipe (MobileNetV2 backbone, the 21 PASCAL VOC classes);
 // inference runs in WASM inside the WebView and needs no network access.
-import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
+import { ImageSegmenter } from '@mediapipe/tasks-vision';
 import { createCanvas, context2d } from './image';
 import { largestRegionWithoutHoles } from './maskOps';
 
@@ -13,6 +13,9 @@ const KEPT_CLASSES = new Set([7, 8, 10, 12, 13, 14, 15, 16]);
 
 // Contrast gain applied to the edge transition band after upscaling the mask; higher values give sharper edges, and 3 corresponds to roughly 1 to 2 pixels of anti-aliased transition.
 const EDGE_CONTRAST = 3;
+
+// Smallest module that uses a SIMD instruction; it only validates where WebAssembly SIMD is supported.
+const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 
 let segmenterPromise: Promise<ImageSegmenter> | null = null;
 
@@ -97,7 +100,7 @@ async function createSegmenter(): Promise<ImageSegmenter> {
   const base = new URL('.', document.baseURI).href;
 
   // Only the SIMD build of WASM is bundled; old WebViews without SIMD support get a clear error here instead of failing to load silently.
-  if (!(await FilesetResolver.isSimdSupported())) {
+  if (!WebAssembly.validate(SIMD_PROBE)) {
     throw new Error('this WebView does not support WebAssembly SIMD');
   }
 
