@@ -4,6 +4,9 @@
 # Uses the release signing config in native/android/keystore.properties if present; otherwise signs with the debug key (only suitable for trial installs).
 set -euo pipefail
 
+# Capacitor CLI 9 sends usage data by default when it runs inside a coding agent; these scripts opt out.
+export CAP_TELEMETRY_DISABLED=1
+
 cd "$(dirname "$0")/.."
 
 npm run build

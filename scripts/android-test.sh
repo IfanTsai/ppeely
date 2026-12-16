@@ -16,6 +16,9 @@
 # Requires ANDROID_HOME (or the SDK in ~/Android/Sdk), JAVA_HOME for the Gradle builds, and the tools make-fixtures.sh needs.
 set -euo pipefail
 
+# Capacitor CLI 9 sends usage data by default when it runs inside a coding agent; these scripts opt out.
+export CAP_TELEMETRY_DISABLED=1
+
 cd "$(dirname "$0")/.."
 
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
