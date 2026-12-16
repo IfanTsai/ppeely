@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
+
+// Gradle 9.6 deprecates reading these from the root project implicitly; Gradle 10 will fail on it.
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 
 // The app version comes from package.json, the single source of truth for both platforms.
 // versionCode is derived as major * 1000000 + minor * 1000 + patch (scripts/sync-version.mjs uses the same formula
@@ -19,7 +23,6 @@ android {
     defaultConfig {
         applicationId "com.ppeely.stickers"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode versionMajor * 1000000 + versionMinor * 1000 + versionPatch
         versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -49,17 +52,13 @@ android {
     }
     buildTypes {
         release {
+            // R8 stays off for now: the sticker ContentProvider and the plugins are reached by reflection, and turning it on
+            // needs its own release build test.
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Without a release signing configuration, sign with the debug key to get an APK that can be installed and tried directly; switch to release signing before publishing to a store.
             signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
-    }
-}
-
-repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
     }
 }
 
@@ -69,7 +68,6 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 // io.ionic.libs:ioncamera-android, a dependency of the camera plugin, marks the test library junit as a runtime dependency in its pom,

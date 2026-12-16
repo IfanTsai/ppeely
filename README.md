@@ -14,9 +14,9 @@
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-APK-16A05C?style=for-the-badge&logo=android&logoColor=white" alt="Download the APK"></a>
   &nbsp;
-  <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+">
   &nbsp;
-  <img src="https://img.shields.io/badge/iOS-15%2B-1e293b?style=for-the-badge&logo=apple&logoColor=white" alt="iOS 15+">
+  <img src="https://img.shields.io/badge/iOS-16%2B-1e293b?style=for-the-badge&logo=apple&logoColor=white" alt="iOS 16+">
   &nbsp;
   <a href="../../actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/IfanTsai/ppeely/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"></a>
   &nbsp;
@@ -111,7 +111,7 @@ Image encoding and model inference use WebAssembly, so they behave the same in b
 
 ## 🚀 Building
 
-Requirements: Node.js 20 or later, JDK 21, and the Android SDK (platform 36, build tools 36). iOS needs macOS and Xcode.
+Requirements: Node.js 24 or later, JDK 21, and the Android SDK (platform 37, build tools 36). iOS needs macOS and Xcode 27 or later.
 
 ```bash
 npm install
@@ -182,7 +182,7 @@ BROWSERS=webkit ./scripts/browser-test.sh
 # Parse and type-check the Swift code, and run PackStore on real pack data
 PACKS_HOME=<directory containing Documents/packs> ./scripts/check-swift.sh
 
-# Integrity of the Xcode project, Info.plist and storyboard (no Docker needed)
+# Integrity of the Xcode project, Info.plist and SwiftUI entry point (no Docker needed)
 python3 scripts/check-ios-project.py
 ```
 

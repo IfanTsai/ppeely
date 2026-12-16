@@ -21,13 +21,14 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Capacitor 9 needs Xcode 27, which GitHub provides as its own image rather than on the macos-* images.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - run: npm ci

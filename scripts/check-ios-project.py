@@ -3,15 +3,15 @@
 
 Swift source files are added to the Xcode project by hand, so this script confirms that the
 references in the project file are consistent: every Swift source file has a file reference,
-appears in a group and is in the compile sources phase; Info.plist and the storyboards parse
-and contain the configuration needed for the WhatsApp integration and file associations.
+appears in a group and is in the compile sources phase; Info.plist parses and contains the
+configuration needed for the WhatsApp integration and file associations; the SwiftUI entry point
+hosts the view controller that registers the app's plugin and passes opened files on to it.
 """
 
 import json
 import plistlib
 import re
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,7 +37,7 @@ check(len(identifiers) == len(set(identifiers)), "object identifiers are unique"
 package_version = json.loads((ROOT / "package.json").read_text())["version"].split("-")[0]
 marketing_versions = set(re.findall(r"MARKETING_VERSION = ([^;]+);", project))
 check(marketing_versions == {package_version}, f"the Xcode project version matches package.json {package_version} (run node scripts/sync-version.mjs)")
-# Localized resources (the two storyboards) are variant groups in the project, not plain file references.
+# Localized resources (the launch screen storyboard) are variant groups in the project, not plain file references.
 variant_groups = set(re.findall(r"^\t\t(\w{24}) /\* .+? \*/ = \{\s*isa = PBXVariantGroup;", project, re.M))
 check(all(ref in file_refs or ref in variant_groups for _, _, _, ref in build_files), "every build file points to an existing file reference or variant group")
 
@@ -65,11 +65,14 @@ handled = [identifier for document in info.get("CFBundleDocumentTypes", []) for 
 check(all(identifier in exported for identifier in handled) and bool(handled), "every handled document type is declared")
 check(any("wastickers" in item["UTTypeTagSpecification"]["public.filename-extension"] for item in exported.values()), "the .wastickers extension is registered")
 
-storyboard = ET.parse(APP / "App" / "Base.lproj" / "Main.storyboard").getroot()
-controller = storyboard.find(".//viewController")
-source = (APP / "App" / "MainViewController.swift").read_text()
-check(controller is not None and controller.get("customClass") == "MainViewController" and "class MainViewController: CAPBridgeViewController" in source, "the storyboard's view controller class exists in the sources")
-check("MainViewController()" in (APP / "App" / "SceneDelegate.swift").read_text(), "the scene delegate creates the view controller that registers the plugin")
+# Since Capacitor 9 the app starts from a SwiftUI App struct (App.swift) that owns the window; there is no main storyboard.
+sources = {name: (APP / "App" / name).read_text() for name in swift_files}
+check(sum(len(re.findall(r"^@main\b", text, re.M)) for text in sources.values()) == 1 and "@main" in sources.get("App.swift", ""), "App.swift holds the only @main entry point")
+check("UIMainStoryboardFile" not in info and "UISceneConfigurations" not in info.get("UIApplicationSceneManifest", {}), "Info.plist leaves the window to the SwiftUI App struct (no main storyboard or scene configuration)")
+check("class MainViewController: CAPBridgeViewController" in sources.get("MainViewController.swift", "") and "MainViewController()" in sources.get("CapacitorView.swift", ""), "CapacitorView hosts MainViewController, which registers the plugin")
+# A scene delegate that implements scene(_:openURLContexts:) would take the URL away from .onOpenURL, and StickerBridgePlugin
+# receives files opened with the app through the notification that SceneDelegateProxy posts.
+check(".onOpenURL" in sources.get("App.swift", "") and "SceneDelegateProxy.shared.handle(openURL:" in sources.get("App.swift", "") and re.search(r"func scene\([^)]*openURLContexts", sources.get("SceneDelegate.swift", "")) is None, "files opened with the app reach Capacitor through App.swift")
 
 plugin = (APP / "App" / "StickerBridgePlugin.swift").read_text()
 declared = set(re.findall(r'CAPPluginMethod\(name: "(\w+)"', plugin))

@@ -14,9 +14,9 @@
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/badge/下载-APK-16A05C?style=for-the-badge&logo=android&logoColor=white" alt="下载 APK"></a>
   &nbsp;
-  <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+">
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+">
   &nbsp;
-  <img src="https://img.shields.io/badge/iOS-15%2B-1e293b?style=for-the-badge&logo=apple&logoColor=white" alt="iOS 15+">
+  <img src="https://img.shields.io/badge/iOS-16%2B-1e293b?style=for-the-badge&logo=apple&logoColor=white" alt="iOS 16+">
   &nbsp;
   <a href="../../actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/IfanTsai/ppeely/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI 状态"></a>
   &nbsp;
@@ -111,7 +111,7 @@ Web 层把数据写在应用私有目录：`packs/index.json` 保存全部贴图
 
 ## 🚀 构建
 
-环境要求：Node.js 20 以上、JDK 21、Android SDK（平台 36、构建工具 36）。iOS 需要 macOS 与 Xcode。
+环境要求：Node.js 24 以上、JDK 21、Android SDK（平台 37、构建工具 36）。iOS 需要 macOS 与 Xcode 27 以上。
 
 ```bash
 npm install
@@ -182,7 +182,7 @@ BROWSERS=webkit ./scripts/browser-test.sh
 # Swift 代码的语法检查、类型检查，以及用真实数据执行 PackStore
 PACKS_HOME=<含 Documents/packs 的目录> ./scripts/check-swift.sh
 
-# Xcode 工程文件、Info.plist 与故事板的完整性（不需要 Docker）
+# Xcode 工程文件、Info.plist 与 SwiftUI 入口的完整性（不需要 Docker）
 python3 scripts/check-ios-project.py
 ```
 
