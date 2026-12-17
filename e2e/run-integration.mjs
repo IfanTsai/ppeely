@@ -415,6 +415,14 @@ await step('sticker library lists WhatsApp sent and received stickers after fold
   }
 
   assertEqual(packNamed('Solo Pack').stickers[before]?.animated, true, 'picked sticker is animated');
+
+  // Reopening the library to pick another sticker returns to the same tab and shows the list kept from the last opening, without loading it again first.
+  await steps.chooseSource(session, 'add-sticker', 'library');
+  await session.waitFor(`!!document.querySelector('${testId('library-loading')}') || !!document.querySelector('${testId('library-received-sticker')}')`);
+  assertEqual(await session.evaluate(`document.querySelector('${testId('library-screen')}')?.parentElement.querySelector('ion-segment')?.value`), 'received', 'tab on reopening');
+  assertEqual(await session.evaluate(`!document.querySelector('${testId('library-loading')}')`), true, 'cached list shown on reopening');
+  await session.tap(testId('library-back'));
+  await session.waitFor(`!document.querySelector('${testId('library-screen')}')`);
   await backToHome();
 });
 

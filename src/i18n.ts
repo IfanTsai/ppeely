@@ -94,6 +94,7 @@ const en = {
   libraryMine: 'My stickers',
   libraryReceived: 'Sent & Received',
   libraryEmpty: 'No stickers here yet.',
+  libraryLoadFailed: 'Could not read the sent and received stickers.',
   libraryPrivacy: 'These are stickers you sent or received in WhatsApp. They are read from this device only.',
   libraryNeedAccess:
     'To show sent and received stickers, allow access to the WhatsApp media folder (Android/media/com.whatsapp).',
@@ -253,6 +254,7 @@ const zh: Dictionary = {
   libraryMine: '我的贴图',
   libraryReceived: '收发的贴图',
   libraryEmpty: '这里还没有贴图。',
+  libraryLoadFailed: '无法读取收发的贴图。',
   libraryPrivacy: '这里列出你在 WhatsApp 里发送或收到的贴图，只在本机读取。',
   libraryNeedAccess: '要显示收发的贴图，请允许访问 WhatsApp 的媒体文件夹（Android/media/com.whatsapp）。',
   allowAccess: '允许访问',
