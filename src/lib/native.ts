@@ -33,8 +33,9 @@ export interface LibrarySticker {
   name: string;
   // Modification time of the file, in milliseconds since the epoch.
   lastModified: number;
-  // File size in bytes.
-  size: number;
+  // Identifies the image regardless of the file's metadata: equal digests mean the same sticker saved more than once.
+  // Missing until it has been computed, see listStickerLibrary.
+  digest?: string;
 }
 
 export interface StickerBridgePlugin {
@@ -50,7 +51,8 @@ export interface StickerBridgePlugin {
   // Reads the access status and contents of the directory holding WhatsApp's sent and received stickers (Android only).
   getStickerLibraryStatus(): Promise<{ available: boolean; granted: boolean }>;
   requestStickerLibraryAccess(): Promise<{ granted: boolean }>;
-  listStickerLibrary(): Promise<{ stickers: LibrarySticker[] }>;
+  // Returns quickly with the digests already known; with `computeDigests`, reads the files without one first, which can take a while.
+  listStickerLibrary(options?: { computeDigests?: boolean }): Promise<{ stickers: LibrarySticker[] }>;
   // Copies a content:// document into the cache directory and returns its path relative to the cache directory.
   copyDocumentToCache(options: { uri: string }): Promise<{ path: string }>;
   addListener(event: 'incomingFile', listener: () => void): Promise<PluginListenerHandle>;

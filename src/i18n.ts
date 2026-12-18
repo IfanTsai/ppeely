@@ -95,6 +95,11 @@ const en = {
   libraryReceived: 'Sent & Received',
   libraryEmpty: 'No stickers here yet.',
   libraryLoadFailed: 'Could not read the sent and received stickers.',
+  libraryReviewHint:
+    'Once you have gone through a month, tap the check next to it: its stickers are dimmed, and stickers that arrive later show as new. Stickers you picked before have a check mark.',
+  libraryMonthReviewed: (month: string) => `${month} reviewed`,
+  libraryNewStickers: (count: number) => `${count} new`,
+  libraryUsed: 'Picked before',
   libraryPrivacy: 'These are stickers you sent or received in WhatsApp. They are read from this device only.',
   libraryNeedAccess:
     'To show sent and received stickers, allow access to the WhatsApp media folder (Android/media/com.whatsapp).',
@@ -255,6 +260,10 @@ const zh: Dictionary = {
   libraryReceived: '收发的贴图',
   libraryEmpty: '这里还没有贴图。',
   libraryLoadFailed: '无法读取收发的贴图。',
+  libraryReviewHint: '看完一个月的贴图后，点月份旁边的勾：这个月的贴图会变暗，之后收到的贴图会标为新贴图。选用过的贴图带有勾号。',
+  libraryMonthReviewed: (month: string) => `${month}已看过`,
+  libraryNewStickers: (count: number) => `${count} 张新贴图`,
+  libraryUsed: '选用过',
   libraryPrivacy: '这里列出你在 WhatsApp 里发送或收到的贴图，只在本机读取。',
   libraryNeedAccess: '要显示收发的贴图，请允许访问 WhatsApp 的媒体文件夹（Android/media/com.whatsapp）。',
   allowAccess: '允许访问',

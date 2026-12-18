@@ -6,7 +6,14 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 
-data class LibraryDocument(val uri: Uri, val name: String, val lastModified: Long, val size: Long)
+data class LibraryDocument(
+    val uri: Uri,
+    val name: String,
+    val lastModified: Long,
+    val size: Long,
+    // Identifies the image in the file, or null while it has not been computed (see StickerDigests).
+    val digest: String? = null,
+)
 
 /**
  * Reads the files of stickers sent and received in WhatsApp.
@@ -17,6 +24,7 @@ data class LibraryDocument(val uri: Uri, val name: String, val lastModified: Lon
  */
 class StickerLibrary(private val context: Context) {
     private val preferences = context.getSharedPreferences("sticker_library", Context.MODE_PRIVATE)
+    private val digests = StickerDigests(context)
 
     /** Initial location of the directory picker, pointing at WhatsApp's sticker directory. */
     val initialUri: Uri = DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, STICKER_DOCUMENT_ID)
@@ -34,7 +42,11 @@ class StickerLibrary(private val context: Context) {
         preferences.edit { putString(KEY_TREE, tree.toString()) }
     }
 
-    fun list(): List<LibraryDocument> {
+    /**
+     * Lists the stickers with the digests already known, which is quick. With [computeDigests], the files without one are read first,
+     * which takes a while the first time.
+     */
+    fun list(computeDigests: Boolean): List<LibraryDocument> {
         val tree = grantedTree ?: return emptyList()
         val treeId = DocumentsContract.getTreeDocumentId(tree)
 
@@ -66,7 +78,7 @@ class StickerLibrary(private val context: Context) {
             return emptyList()
         }
 
-        return documents
+        return if (computeDigests) digests.addAll(documents) else digests.addKnown(documents)
     }
 
     private companion object {

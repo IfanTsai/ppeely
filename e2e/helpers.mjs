@@ -70,3 +70,17 @@ export function readPackIndex() {
 }
 
 export const testId = (id) => `[data-testid="${id}"]`;
+
+// Returns a copy of a WebP file in the extended format (VP8X) with an EXIF chunk added: the same image in a different file.
+export function withExif(webp, text) {
+  assert(webp.toString('latin1', 12, 16) === 'VP8X', 'the WebP file has an extended header');
+  const payload = Buffer.from(text.padEnd(text.length + (text.length % 2)));
+  const header = Buffer.from('EXIF\0\0\0\0', 'latin1');
+  header.writeUInt32LE(payload.length, 4);
+
+  const result = Buffer.concat([webp, header, payload]);
+  result[20] |= 0x08;
+  result.writeUInt32LE(result.length - 8, 4);
+
+  return result;
+}

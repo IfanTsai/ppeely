@@ -4,11 +4,11 @@
 // Both debug build and release build APKs can be tested: the release build is not debuggable, but on a userdebug system (emulator) the WebView debugging port is still open.
 // Usage: [DOUBLE_APK=<WhatsApp protocol double APK>] node e2e/run-integration.mjs; see e2e/config.mjs for the other options.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { adb, adbOutput, APP_ID, connect, deviceScreenshot, launchApp, sleep } from './cdp.mjs';
 import { FIXTURES, OUTPUT, selected } from './config.mjs';
 import { foregroundPackage, pressBack, tapNode, tapScreen } from './device.mjs';
-import { appShell, assert, assertEqual, installFilePicker, queueFile, readAppPath, readPackIndex, testId } from './helpers.mjs';
+import { appShell, assert, assertEqual, installFilePicker, queueFile, readAppPath, readPackIndex, testId, withExif } from './helpers.mjs';
 import * as steps from './steps.mjs';
 
 const DOUBLE_APK = process.env.DOUBLE_APK ?? 'e2e/whatsapp-double/app/build/outputs/apk/debug/app-debug.apk';
@@ -383,12 +383,17 @@ await step('sticker keyboard commits a sticker into a chat input as image/webp.w
   adb('shell', 'ime', 'reset');
 });
 
-await step('sticker library lists WhatsApp sent and received stickers by month after folder access is granted', async () => {
+await step('sticker library lists WhatsApp sent and received stickers by month, once each, with review and pick marks', async () => {
   const folder = '/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers';
+  const solo = packNamed('Solo Pack');
+  writeFileSync(`${OUTPUT}/library-static.webp`, readAppPath(`files/packs/${solo.id}/${solo.stickers[0].file}`));
   adb('shell', `mkdir -p '${folder}'`);
   adb('push', `${OUTPUT}/from-gif.webp`, `${folder}/STK-20260101-WA0001.webp`);
   adb('push', `${FIXTURES}/small-anim.webp`, `${folder}/STK-20260101-WA0002.webp`);
-  adb('push', `${FIXTURES}/small-anim.webp`, `${folder}/STK-20251203-WA0001.webp`);
+  // The same sticker saved earlier from another pack, so with other metadata: it is shown once, in January.
+  writeFileSync(`${OUTPUT}/library-copy.webp`, withExif(readFileSync(`${FIXTURES}/small-anim.webp`), '{"sticker-pack-name":"Another pack"}'));
+  adb('push', `${OUTPUT}/library-copy.webp`, `${folder}/STK-20251203-WA0001.webp`);
+  adb('push', `${OUTPUT}/library-static.webp`, `${folder}/STK-20251204-WA0001.webp`);
   await openApp();
   await openPack('Solo Pack');
   await steps.chooseSource(session, 'add-sticker', 'library');
@@ -405,6 +410,9 @@ await step('sticker library lists WhatsApp sent and received stickers by month a
 
   const receivedCount = `document.querySelectorAll('${testId('library-received-sticker')}').length`;
   const month = (key) => `${testId('library-month')}[data-month="${key}"]`;
+  const monthReview = (key) => `${testId('library-month-review')}[data-month="${key}"]`;
+  const stickersOf = (key, attribute) =>
+    `[...document.querySelector('${month(key)}').closest('section').querySelectorAll('${testId('library-received-sticker')}')].map((tile) => tile.dataset.${attribute})`;
   await session.waitForSelector(testId('library-received-sticker'), { timeoutMs: 20000 });
   assertEqual(
     await session.evaluate(`[...document.querySelectorAll('${testId('library-month')}')].map((header) => header.dataset.month)`),
@@ -416,7 +424,17 @@ await step('sticker library lists WhatsApp sent and received stickers by month a
   await sleep(800);
   shot('19-library-received');
   await session.tap(month('2025-12'));
+  // Copies are found in the background, after the list shows.
   await session.waitFor(`${receivedCount} === 3`);
+  assertEqual(await session.evaluate(`${stickersOf('2025-12', 'reviewed')}.length`), 1, 'December shows the sticker that is not a copy');
+
+  // Marking December as reviewed closes it, and also counts the January copy of a sticker first saved in December as reviewed.
+  await session.tap(monthReview('2025-12'));
+  await session.waitFor(`${receivedCount} === 2`);
+  assertEqual(await session.evaluate(`document.querySelector('${monthReview('2025-12')}').getAttribute('aria-pressed')`), 'true', 'December marked as reviewed');
+  assertEqual(await session.evaluate(stickersOf('2026-01', 'reviewed')), ['true', 'false'], 'reviewed stickers in January');
+  shot('19b-library-reviewed');
+
   const before = packNamed('Solo Pack').stickers.length;
   await session.tap(testId('library-received-sticker'));
   await steps.waitForStickerCount(session, before + 1, 120000);
@@ -432,7 +450,8 @@ await step('sticker library lists WhatsApp sent and received stickers by month a
   await session.waitFor(`!!document.querySelector('${testId('library-loading')}') || !!document.querySelector('${testId('library-received-sticker')}')`);
   assertEqual(await session.evaluate(`document.querySelector('${testId('library-screen')}')?.parentElement.querySelector('ion-segment')?.value`), 'received', 'tab on reopening');
   assertEqual(await session.evaluate(`!document.querySelector('${testId('library-loading')}')`), true, 'cached list shown on reopening');
-  assertEqual(await session.evaluate(receivedCount), 3, 'months opened before stay open on reopening');
+  assertEqual(await session.evaluate(receivedCount), 2, 'months closed before stay closed on reopening');
+  assertEqual(await session.evaluate(stickersOf('2026-01', 'used')), ['true', 'false'], 'picked sticker marked as used');
   await session.tap(testId('library-back'));
   await session.waitFor(`!document.querySelector('${testId('library-screen')}')`);
   await backToHome();

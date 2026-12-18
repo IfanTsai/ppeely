@@ -236,7 +236,7 @@ button {
   gap: 10px;
 }
 
-/* A month of sent and received stickers in the sticker library: a header that opens and closes the month, then its stickers. */
+/* A month of sent and received stickers in the sticker library: a header that opens and closes the month and marks it as reviewed, then its stickers. */
 .month + .month {
   margin-top: 4px;
 }
@@ -248,14 +248,16 @@ button {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 12px 4px;
-  border: 0;
   border-bottom: 1px solid var(--app-line);
   background: var(--ion-background-color, #fff);
-  color: var(--ion-text-color);
-  font: inherit;
+}
+
+.month-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px;
   text-align: start;
 }
 
@@ -264,13 +266,50 @@ button {
   font-weight: 600;
 }
 
+.month-reviewed .month-title {
+  color: var(--app-muted);
+}
+
+.month-new {
+  color: var(--ion-color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .month-count {
   color: var(--app-muted);
   font-size: 13px;
 }
 
+.month-review {
+  display: grid;
+  place-items: center;
+  padding: 8px 4px 8px 12px;
+  color: var(--app-muted);
+  font-size: 24px;
+}
+
+.month-reviewed .month-review {
+  color: var(--ion-color-primary);
+}
+
 .month .slot-grid {
   padding: 10px 0 6px;
+}
+
+.slot-reviewed img {
+  opacity: 0.35;
+}
+
+.slot-used {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--ion-color-primary);
+  color: var(--ion-color-primary-contrast);
+  font-size: 14px;
 }
 
 .slot {

@@ -22,6 +22,7 @@ import com.ppeely.stickers.library.StickerLibrary
 import com.ppeely.stickers.whatsapp.WhatsAppClient
 import com.ppeely.stickers.whatsapp.WhatsAppVariant
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * Bridge between the web layer and Android native capabilities: adding sticker packs to WhatsApp, importing external files, and sticker keyboard settings.
@@ -33,10 +34,19 @@ class StickerBridgePlugin : Plugin() {
 
     private val library by lazy { StickerLibrary(context) }
 
+    // Capacitor runs the methods of every plugin on one shared thread. Reading a large sticker directory takes seconds,
+    // so it gets a thread of its own and does not hold up other calls, such as picking a sticker from the list already on screen.
+    private val libraryExecutor = Executors.newSingleThreadExecutor()
+
     private val importer by lazy { ComponentName(context, ImportActivity::class.java) }
 
     override fun load() {
         captureIncomingFile(activity.intent)
+    }
+
+    override fun handleOnDestroy() {
+        libraryExecutor.shutdown()
+        super.handleOnDestroy()
     }
 
     override fun handleOnNewIntent(intent: Intent) {
@@ -172,18 +182,28 @@ class StickerBridgePlugin : Plugin() {
 
     @PluginMethod
     fun listStickerLibrary(call: PluginCall) {
-        val stickers = JSArray()
-        for (document in library.list()) {
-            stickers.put(
-                JSObject()
+        val computeDigests = call.getBoolean("computeDigests", false) == true
+
+        libraryExecutor.execute {
+            val documents = try {
+                library.list(computeDigests)
+            } catch (error: RuntimeException) {
+                call.reject("failed to list stickers", error)
+                return@execute
+            }
+
+            val stickers = JSArray()
+            for (document in documents) {
+                val sticker = JSObject()
                     .put("uri", document.uri.toString())
                     .put("name", document.name)
                     .put("lastModified", document.lastModified)
-                    .put("size", document.size),
-            )
-        }
+                document.digest?.let { sticker.put("digest", it) }
+                stickers.put(sticker)
+            }
 
-        call.resolve(JSObject().put("stickers", stickers))
+            call.resolve(JSObject().put("stickers", stickers))
+        }
     }
 
     @PluginMethod
