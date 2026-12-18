@@ -31,6 +31,10 @@ export interface KeyboardStatus {
 export interface LibrarySticker {
   uri: string;
   name: string;
+  // Modification time of the file, in milliseconds since the epoch.
+  lastModified: number;
+  // File size in bytes.
+  size: number;
 }
 
 export interface StickerBridgePlugin {

@@ -174,7 +174,13 @@ class StickerBridgePlugin : Plugin() {
     fun listStickerLibrary(call: PluginCall) {
         val stickers = JSArray()
         for (document in library.list()) {
-            stickers.put(JSObject().put("uri", document.uri.toString()).put("name", document.name))
+            stickers.put(
+                JSObject()
+                    .put("uri", document.uri.toString())
+                    .put("name", document.name)
+                    .put("lastModified", document.lastModified)
+                    .put("size", document.size),
+            )
         }
 
         call.resolve(JSObject().put("stickers", stickers))

@@ -6,13 +6,14 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 
-data class LibraryDocument(val uri: Uri, val name: String)
+data class LibraryDocument(val uri: Uri, val name: String, val lastModified: Long, val size: Long)
 
 /**
  * Reads the files of stickers sent and received in WhatsApp.
  *
  * Since Android 11, apps cannot read `Android/media/<other app>` directories directly; the user has to grant access through the system directory picker.
  * The user may grant the sticker directory itself or any of its ancestor directories; this builds the sticker directory from the document ID and lists the WebP files in it.
+ * Every file is listed, unsorted: the web layer dates, sorts and groups them.
  */
 class StickerLibrary(private val context: Context) {
     private val preferences = context.getSharedPreferences("sticker_library", Context.MODE_PRIVATE)
@@ -44,9 +45,10 @@ class StickerLibrary(private val context: Context) {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            DocumentsContract.Document.COLUMN_SIZE,
         )
 
-        val documents = mutableListOf<Pair<Long, LibraryDocument>>()
+        val documents = mutableListOf<LibraryDocument>()
         try {
             context.contentResolver.query(children, columns, null, null, null)?.use { cursor ->
                 while (cursor.moveToNext()) {
@@ -56,7 +58,7 @@ class StickerLibrary(private val context: Context) {
                     }
 
                     val uri = DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
-                    documents += cursor.getLong(2) to LibraryDocument(uri, name)
+                    documents += LibraryDocument(uri, name, lastModified = cursor.getLong(2), size = cursor.getLong(3))
                 }
             }
         } catch (_: RuntimeException) {
@@ -64,13 +66,12 @@ class StickerLibrary(private val context: Context) {
             return emptyList()
         }
 
-        return documents.sortedByDescending { it.first }.take(MAX_DOCUMENTS).map { it.second }
+        return documents
     }
 
     private companion object {
         const val KEY_TREE = "tree"
         const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         const val STICKER_DOCUMENT_ID = "primary:Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers"
-        const val MAX_DOCUMENTS = 600
     }
 }

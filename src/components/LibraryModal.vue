@@ -10,13 +10,15 @@ type Tab = 'mine' | 'received';
 let receivedCache: LibrarySticker[] | null = null;
 let lastTab: Tab = 'mine';
 let lastScrollTop = 0;
+// null until the user first opens or closes a month: until then only the newest month is open.
+let expandedMonths: ReadonlySet<string> | null = null;
 </script>
 
 <script setup lang="ts">
 import { Capacitor } from '@capacitor/core';
 import { Directory } from '@capacitor/filesystem';
 import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonLabel, IonSegment, IonSegmentButton, IonSpinner, IonTitle, IonToolbar, modalController } from '@ionic/vue';
-import { arrowBack } from 'ionicons/icons';
+import { arrowBack, chevronDown, chevronUp } from 'ionicons/icons';
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { usePacks } from '../composables/stores';
 import { t } from '../i18n';
@@ -25,6 +27,7 @@ import { readBytes, removeFile } from '../lib/fs';
 import { StickerBridge } from '../lib/native';
 import { packFilePath } from '../lib/packs';
 import type { PickedFile } from '../lib/pickers';
+import { groupByMonth, type StickerMonth } from '../lib/stickerMonths';
 import StickerImage from './StickerImage.vue';
 
 const packs = usePacks();
@@ -33,6 +36,8 @@ const tab = ref<Tab>(lastTab);
 const access = ref<{ available: boolean; granted: boolean } | null>(null);
 // null until the first list of this session has been read.
 const received = shallowRef<LibrarySticker[] | null>(receivedCache);
+const months = computed(() => (received.value ? groupByMonth(received.value) : []));
+const expanded = shallowRef<ReadonlySet<string> | null>(expandedMonths);
 const listFailed = ref(false);
 const content = useTemplateRef<InstanceType<typeof IonContent>>('content');
 // The directory is read at most once per opening; a failed read can be retried.
@@ -80,6 +85,26 @@ async function listReceived(): Promise<void> {
     listing = false;
     listFailed.value = true;
   }
+}
+
+function isExpanded(key: string): boolean {
+  return expanded.value ? expanded.value.has(key) : key === months.value[0]?.key;
+}
+
+function toggleMonth(key: string): void {
+  const next = new Set(expanded.value ?? months.value.slice(0, 1).map((month) => month.key));
+  if (!next.delete(key)) {
+    next.add(key);
+  }
+
+  expanded.value = next;
+  expandedMonths = next;
+}
+
+function monthTitle(month: StickerMonth): string {
+  const format = new Intl.DateTimeFormat(document.documentElement.lang, { year: 'numeric', month: 'long' });
+
+  return format.format(new Date(month.year, month.month - 1, 1));
 }
 
 function rememberScroll(event: CustomEvent<{ scrollTop: number }>): void {
@@ -156,12 +181,27 @@ async function requestAccess(): Promise<void> {
         <div v-else-if="received === null" class="empty" data-testid="library-loading">
           <ion-spinner :aria-label="t.loading" />
         </div>
-        <div v-else-if="received.length === 0" class="empty">{{ t.libraryEmpty }}</div>
-        <div v-else class="slot-grid">
-          <button v-for="sticker in received" :key="sticker.uri" class="slot checker" data-testid="library-received-sticker" @click="pickReceived(sticker)">
-            <img :src="Capacitor.convertFileSrc(sticker.uri)" alt="" loading="lazy" />
-          </button>
-        </div>
+        <div v-else-if="months.length === 0" class="empty">{{ t.libraryEmpty }}</div>
+        <template v-else>
+          <section v-for="month in months" :key="month.key" class="month">
+            <button
+              class="month-header"
+              data-testid="library-month"
+              :data-month="month.key"
+              :aria-expanded="isExpanded(month.key)"
+              @click="toggleMonth(month.key)"
+            >
+              <span class="month-title">{{ monthTitle(month) }}</span>
+              <span class="month-count">{{ month.stickers.length }}</span>
+              <ion-icon :icon="isExpanded(month.key) ? chevronUp : chevronDown" aria-hidden="true" />
+            </button>
+            <div v-if="isExpanded(month.key)" class="slot-grid">
+              <button v-for="sticker in month.stickers" :key="sticker.uri" class="slot checker" data-testid="library-received-sticker" @click="pickReceived(sticker)">
+                <img :src="Capacitor.convertFileSrc(sticker.uri)" alt="" loading="lazy" />
+              </button>
+            </div>
+          </section>
+        </template>
       </template>
     </template>
   </ion-content>

@@ -383,11 +383,12 @@ await step('sticker keyboard commits a sticker into a chat input as image/webp.w
   adb('shell', 'ime', 'reset');
 });
 
-await step('sticker library lists WhatsApp sent and received stickers after folder access is granted', async () => {
+await step('sticker library lists WhatsApp sent and received stickers by month after folder access is granted', async () => {
   const folder = '/sdcard/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Stickers';
   adb('shell', `mkdir -p '${folder}'`);
   adb('push', `${OUTPUT}/from-gif.webp`, `${folder}/STK-20260101-WA0001.webp`);
   adb('push', `${FIXTURES}/small-anim.webp`, `${folder}/STK-20260101-WA0002.webp`);
+  adb('push', `${FIXTURES}/small-anim.webp`, `${folder}/STK-20251203-WA0001.webp`);
   await openApp();
   await openPack('Solo Pack');
   await steps.chooseSource(session, 'add-sticker', 'library');
@@ -402,10 +403,20 @@ await step('sticker library lists WhatsApp sent and received stickers after fold
     await tapNode(/^allow$/i);
   }
 
+  const receivedCount = `document.querySelectorAll('${testId('library-received-sticker')}').length`;
+  const month = (key) => `${testId('library-month')}[data-month="${key}"]`;
   await session.waitForSelector(testId('library-received-sticker'), { timeoutMs: 20000 });
-  assertEqual(await session.evaluate(`document.querySelectorAll('${testId('library-received-sticker')}').length`), 2, 'received stickers');
+  assertEqual(
+    await session.evaluate(`[...document.querySelectorAll('${testId('library-month')}')].map((header) => header.dataset.month)`),
+    ['2026-01', '2025-12'],
+    'months, newest first',
+  );
+  // Only the newest month is open at first.
+  assertEqual(await session.evaluate(receivedCount), 2, 'received stickers in the open month');
   await sleep(800);
   shot('19-library-received');
+  await session.tap(month('2025-12'));
+  await session.waitFor(`${receivedCount} === 3`);
   const before = packNamed('Solo Pack').stickers.length;
   await session.tap(testId('library-received-sticker'));
   await steps.waitForStickerCount(session, before + 1, 120000);
@@ -421,6 +432,7 @@ await step('sticker library lists WhatsApp sent and received stickers after fold
   await session.waitFor(`!!document.querySelector('${testId('library-loading')}') || !!document.querySelector('${testId('library-received-sticker')}')`);
   assertEqual(await session.evaluate(`document.querySelector('${testId('library-screen')}')?.parentElement.querySelector('ion-segment')?.value`), 'received', 'tab on reopening');
   assertEqual(await session.evaluate(`!document.querySelector('${testId('library-loading')}')`), true, 'cached list shown on reopening');
+  assertEqual(await session.evaluate(receivedCount), 3, 'months opened before stay open on reopening');
   await session.tap(testId('library-back'));
   await session.waitFor(`!document.querySelector('${testId('library-screen')}')`);
   await backToHome();
