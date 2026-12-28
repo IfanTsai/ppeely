@@ -345,8 +345,8 @@ await step('animated WebP: 512x512 input is kept as is, other sizes are re-encod
   writeFileSync(`${OUTPUT}/from-gif.webp`, existing);
   await steps.chooseSource(session, 'add-sticker', 'file', { path: `${OUTPUT}/from-gif.webp`, name: 'a.webp', type: 'image/webp' });
   await steps.waitForStickerCount(session, 3, 300000);
-  const copied = currentPack().stickers[2];
-  assertEqual(copied.size, existing.length, 'identical bytes for a 512x512 animated WebP');
+  const copied = readAppFile(`packs/${pack.id}/${currentPack().stickers[2].file}`);
+  assert(copied.equals(existing), 'identical bytes for a 512x512 animated WebP');
 
   await steps.chooseSource(session, 'add-sticker', 'file', { path: `${FIXTURES}/small-anim.webp`, name: 'small.webp', type: 'image/webp' });
   await steps.waitForStickerCount(session, 4, 300000);

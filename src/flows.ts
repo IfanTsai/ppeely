@@ -5,7 +5,7 @@ import { cameraOutline, cutOutline, folderOutline, gridOutline, imageOutline, pl
 import EditorModal from './components/EditorModal.vue';
 import LibraryModal from './components/LibraryModal.vue';
 import { t } from './i18n';
-import { createAnimatedSticker, extractFirstFrame, isAnimatedSource, isAnimatedWebp, readDuration, type AnimatedStage } from './lib/animated';
+import { createAnimatedSticker, extractFirstFrame, isAnimatedSource, isAnimatedWebp, readDuration, reuseAnimatedWebp, type AnimatedStage } from './lib/animated';
 import { blobToBytes } from './lib/bytes';
 import { ANIMATED_STICKER_MAX_SECONDS, PACK_FILE_EXTENSION, PACK_MAX_STICKERS } from './lib/constants';
 import { importPackFile } from './lib/delivery';
@@ -114,12 +114,21 @@ function pickFrom(source: Exclude<Source, 'text'>): Promise<PickedFile | null> {
 }
 
 // Routes by source type:
-// animated sources are converted straight into animated stickers without the editor; when the target is the tray icon, only the first frame goes into the editor; everything else goes into the static editor.
+// an animated WebP that already meets WhatsApp's requirements is saved without re-encoding; other animated sources are converted straight
+// into animated stickers without the editor; when the target is the tray icon, only the first frame goes into the editor; everything else
+// goes into the static editor.
 async function handlePickedFile(packId: string, target: SlotTarget, picked: PickedFile): Promise<void> {
   const bytes = await blobToBytes(picked.blob);
   const animated = isAnimatedSource(picked.name, picked.type) || isAnimatedWebp(bytes);
 
   if (animated && target === 'sticker') {
+    const reusable = reuseAnimatedWebp(bytes);
+    if (reusable) {
+      await withBusy(t.savingSticker, () => addSticker(packId, reusable, { animated: true }));
+
+      return;
+    }
+
     const settings = getSettings();
     let sticker: Uint8Array;
 

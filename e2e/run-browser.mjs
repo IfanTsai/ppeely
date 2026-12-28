@@ -69,12 +69,13 @@ async function step(name, body) {
   }
 }
 
-// Taps a slot and picks a source; when a file is given, hands it to the page through the browser's file chooser event.
+// Taps a slot and picks a source; when a file is given (the name of a test media file, or { name, mimeType, buffer }), hands it to the page
+// through the browser's file chooser event.
 async function chooseSource(slot, source, file) {
   await tap(slot);
   if (file) {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap(`sheet-item-${source}`)]);
-    await chooser.setFiles(`${FIXTURES}/${file}`);
+    await chooser.setFiles(typeof file === 'string' ? `${FIXTURES}/${file}` : file);
   } else {
     await tap(`sheet-item-${source}`);
   }
@@ -124,6 +125,40 @@ function inspectStickers() {
 
     return { packs: index.packs.map((pack) => ({ name: pack.name, trayIcon: pack.trayIcon, stickers: pack.stickers.length, fillers: pack.fillers.length, animated: pack.animated })), stickers: report };
   });
+}
+
+// Returns the contents of a sticker file in the animated pack; `index` may be negative to count from the end.
+async function readAnimatedSticker(index) {
+  const base64 = await page.evaluate(
+    async ([packName, position]) => {
+      const filesystem = window.Capacitor.Plugins.Filesystem;
+      const { data: indexText } = await filesystem.readFile({ path: 'packs/index.json', directory: 'DATA', encoding: 'utf8' });
+      const pack = JSON.parse(indexText).packs.find((item) => item.name === packName);
+
+      return (await filesystem.readFile({ path: `packs/${pack.id}/${pack.stickers.at(position).file}`, directory: 'DATA' })).data;
+    },
+    [`${engine.label} Anim`, index],
+  );
+
+  return Buffer.from(base64, 'base64');
+}
+
+// Returns a copy of an animated WebP with other frame durations; `change` gets the duration, the index and the number of frames.
+function withFrameDurations(webp, change) {
+  const copy = Buffer.from(webp);
+  const offsets = [];
+  for (let offset = 12; offset + 8 <= copy.length; ) {
+    const size = copy.readUInt32LE(offset + 4);
+    if (copy.toString('latin1', offset, offset + 4) === 'ANMF') {
+      offsets.push(offset + 20);
+    }
+
+    offset += 8 + size + (size & 1);
+  }
+
+  offsets.forEach((offset, index) => copy.writeUIntLE(change(copy.readUIntLE(offset, 3), index, offsets.length), offset, 3));
+
+  return copy;
 }
 
 // Returns the stickers of the animated pack. The UI updates before the index file, so wait until the index has `count` stickers.
@@ -424,6 +459,26 @@ await step('a video that is too long can be sped up, trimmed or cancelled', asyn
   await page.waitForSelector(id('sheet'), { state: 'detached' });
   await idle();
   assert((await stickerCount()) === 5, 'cancelling adds nothing');
+});
+
+await step('an animated WebP that WhatsApp accepts is saved without re-encoding', async () => {
+  const source = await readAnimatedSticker(0);
+  const shortFrame = (duration) => withFrameDurations(source, (current, index) => (index === 1 ? duration : current));
+  const long = withFrameDurations(source, (_current, _index, count) => Math.floor(9600 / count));
+  const cases = [
+    { name: 'as is', file: source, expected: source },
+    // Longer than the stickers this app encodes itself, but within WhatsApp's 10 seconds: saved without asking how to shorten it.
+    { name: 'between 9 and 10 seconds', file: long, expected: long },
+    { name: 'a frame of 0 ms', file: shortFrame(0), expected: shortFrame(8) },
+  ];
+
+  for (const { name, file, expected } of cases) {
+    const count = (await stickerCount()) + 1;
+    await chooseSource('add-sticker', 'file', { name: 'sticker.webp', mimeType: 'image/webp', buffer: file });
+    await waitForStickers(count);
+    await animatedStickers(count);
+    assert((await readAnimatedSticker(-1)).equals(expected), `${name}: the image data is unchanged`);
+  }
 });
 
 await step('mixed pack: delivery wraps the static sticker and generates the tray icon', async () => {

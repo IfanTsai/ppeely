@@ -436,14 +436,17 @@ await step('sticker library lists WhatsApp sent and received stickers by month, 
   shot('19b-library-reviewed');
 
   const before = packNamed('Solo Pack').stickers.length;
-  await session.tap(testId('library-received-sticker'));
+  // The second sticker in January is the animated one that WhatsApp accepts as it is.
+  await session.tap(`${testId('library-received-sticker')}:nth-child(2)`);
   await steps.waitForStickerCount(session, before + 1, 120000);
   // The UI updates before the index file: wait until the new sticker is written to the index before checking.
   for (let i = 0; i < 40 && packNamed('Solo Pack').stickers.length <= before; i++) {
     await sleep(250);
   }
 
-  assertEqual(packNamed('Solo Pack').stickers[before]?.animated, true, 'picked sticker is animated');
+  const picked = packNamed('Solo Pack').stickers[before];
+  assertEqual(picked?.animated, true, 'picked sticker is animated');
+  assert(readAppPath(`files/packs/${solo.id}/${picked.file}`).equals(readFileSync(`${OUTPUT}/from-gif.webp`)), 'picked sticker is saved without re-encoding');
 
   // Reopening the library to pick another sticker returns to the same tab and shows the list kept from the last opening, without loading it again first.
   await steps.chooseSource(session, 'add-sticker', 'library');
@@ -451,7 +454,7 @@ await step('sticker library lists WhatsApp sent and received stickers by month, 
   assertEqual(await session.evaluate(`document.querySelector('${testId('library-screen')}')?.parentElement.querySelector('ion-segment')?.value`), 'received', 'tab on reopening');
   assertEqual(await session.evaluate(`!document.querySelector('${testId('library-loading')}')`), true, 'cached list shown on reopening');
   assertEqual(await session.evaluate(receivedCount), 2, 'months closed before stay closed on reopening');
-  assertEqual(await session.evaluate(stickersOf('2026-01', 'used')), ['true', 'false'], 'picked sticker marked as used');
+  assertEqual(await session.evaluate(stickersOf('2026-01', 'used')), ['false', 'true'], 'picked sticker marked as used');
   await session.tap(testId('library-back'));
   await session.waitFor(`!document.querySelector('${testId('library-screen')}')`);
   await backToHome();

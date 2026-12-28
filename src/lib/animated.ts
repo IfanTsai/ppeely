@@ -9,13 +9,14 @@ import {
   ANIMATED_STICKER_MAX_SECONDS,
   ANIMATED_STICKER_MIN_FRAME_MS,
   STICKER_SIZE,
+  WHATSAPP_ANIMATION_MAX_MS,
 } from './constants';
 import type { Clip } from './deltaEncoder';
 import { FRAME_RATE_TOLERANCE, planTimeline, roundDurations, speedFor, type DurationFit, type TimedFrame, type TimelineLimits } from './frames';
 import { canvasToRgba, containRect, context2d, createCanvas, fitToSquare, rgbaToCanvas, type Rect } from './image';
 import { encodeWithinLimit, type AnimationPriority } from './rateControl';
 import { decodeAnimatedWebp, encodeWebp } from './webp';
-import { assembleAnimation, isWebp, readWebpInfo, type WebpInfo } from './webpContainer';
+import { assembleAnimation, isWebp, raiseFrameDurations, readWebpInfo } from './webpContainer';
 
 export interface AnimatedOptions {
   // Corresponds to the "higher quality" setting: when off, work with fewer frames and don't try again for a better quality.
@@ -72,6 +73,23 @@ export function isAnimatedWebp(bytes: Uint8Array): boolean {
   return isWebp(bytes) && readWebpInfo(bytes).animated;
 }
 
+// Returns the file to store when an animated WebP already meets WhatsApp's requirements, so it keeps its original quality; returns null when
+// the source has to be converted with createAnimatedSticker. Frames that are too short don't need a conversion: only their durations are raised.
+export function reuseAnimatedWebp(bytes: Uint8Array): Uint8Array | null {
+  if (!isAnimatedWebp(bytes) || bytes.length > ANIMATED_STICKER_MAX_BYTES) {
+    return null;
+  }
+
+  const { width, height, minFrameMs } = readWebpInfo(bytes);
+  if (width !== STICKER_SIZE || height !== STICKER_SIZE) {
+    return null;
+  }
+
+  const sticker = minFrameMs < ANIMATED_STICKER_MIN_FRAME_MS ? raiseFrameDurations(bytes, ANIMATED_STICKER_MIN_FRAME_MS) : bytes;
+
+  return readWebpInfo(sticker).durationMs <= WHATSAPP_ANIMATION_MAX_MS ? sticker : null;
+}
+
 // Returns the playing time of an animated source in milliseconds.
 export async function readDuration(file: Blob, name: string): Promise<number> {
   // The first bytes tell the formats apart; a video is not read into memory for this.
@@ -85,15 +103,11 @@ export async function readDuration(file: Blob, name: string): Promise<number> {
   return isWebp(bytes) ? readWebpInfo(bytes).durationMs : gifDelays(parseGif(bytes)).reduce((total, delay) => total + delay, 0);
 }
 
+// Converts an animated source into a sticker. Always encodes; check reuseAnimatedWebp first.
 export async function createAnimatedSticker(file: Blob, name: string, options: AnimatedOptions): Promise<Uint8Array> {
   options.onProgress?.('decoding', null);
 
-  // An existing animated WebP is used as is, without re-encoding, when its dimensions, size and duration all meet the requirements.
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (isWebp(bytes) && isDeliverableAsIs(readWebpInfo(bytes), bytes.length)) {
-    return bytes;
-  }
-
   const clip = await decodeClip(bytes, file, name, options);
   if (clip.frames.length < 2) {
     throw new Error('source has fewer than two frames');
@@ -425,18 +439,6 @@ function* renderGif(gif: ParsedGif): Generator<HTMLCanvasElement> {
       context.putImageData(beforePatch, 0, 0);
     }
   }
-}
-
-// Uses the same limits as the re-encoding path: 512×512, size, total duration, and minimum frame duration.
-function isDeliverableAsIs(info: WebpInfo, byteLength: number): boolean {
-  return (
-    info.animated &&
-    info.width === STICKER_SIZE &&
-    info.height === STICKER_SIZE &&
-    byteLength <= ANIMATED_STICKER_MAX_BYTES &&
-    info.durationMs <= MAX_MS &&
-    info.minFrameMs >= ANIMATED_STICKER_MIN_FRAME_MS
-  );
 }
 
 function seek(video: HTMLVideoElement, time: number): Promise<void> {

@@ -118,6 +118,21 @@ export function unwrapFirstFrame(bytes: Uint8Array): Uint8Array {
   return serializeFile([{ type: 'VP8X', payload: header }, ...frameData]);
 }
 
+// Returns a copy of an animation in which every frame is shown for at least `minMs` milliseconds. Only the durations change; the image data
+// and the metadata stay as they are.
+export function raiseFrameDurations(bytes: Uint8Array, minMs: number): Uint8Array {
+  const copy = bytes.slice();
+
+  // The chunk payloads are views onto the copy, so writing to them changes it in place.
+  for (const { type, payload } of parseChunks(copy)) {
+    if (type === 'ANMF' && readUint24(payload, 12) < minMs) {
+      writeUint24(payload, 12, minMs);
+    }
+  }
+
+  return copy;
+}
+
 // Extracts the image chunks of a static WebP for use in an animation frame. With `alphaSource`, the transparency is taken from that image instead.
 export function frameImageData(image: Uint8Array, alphaSource?: Uint8Array): Uint8Array {
   const chunks = imageChunks(parseChunks(image));

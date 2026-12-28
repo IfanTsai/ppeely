@@ -18,7 +18,10 @@ export const ANIMATED_STICKER_MAX_BYTES = 500 * 1024;
 // WhatsApp's size limit for the tray icon: 50 KB.
 export const TRAY_ICON_MAX_BYTES = 50 * 1024;
 
-// Duration limit for animated stickers, in seconds. WhatsApp's limit is 10 seconds; this leaves a 1-second margin.
+// WhatsApp's duration limit for animated stickers: 10 seconds.
+export const WHATSAPP_ANIMATION_MAX_MS = 10_000;
+
+// Duration limit for the animated stickers this app encodes, in seconds; leaves a 1-second margin below WhatsApp's limit.
 export const ANIMATED_STICKER_MAX_SECONDS = 9;
 
 // Roughly how many decoded pixels of an animation to hold in memory at 4 bytes each: 9 seconds at 30 fps for a square source, more frames
